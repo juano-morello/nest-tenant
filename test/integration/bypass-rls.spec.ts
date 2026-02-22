@@ -98,9 +98,8 @@ describe('Bypass RLS', () => {
         .set('x-tenant-id', TENANT_A)
         .expect(200);
 
-      // Two events: one from BypassRLSInterceptor (with className/method),
-      // one from BypassService (with 'unknown' className/method)
-      expect(events.length).toBeGreaterThanOrEqual(1);
+      // Single event from BypassRLSInterceptor (the authoritative emitter)
+      expect(events).toHaveLength(1);
 
       // The interceptor event has the correct metadata
       const interceptorEvent = events.find(

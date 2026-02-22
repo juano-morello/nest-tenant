@@ -1,5 +1,4 @@
 import { BypassService } from '../../../src/session/bypass.service';
-import { TENANT_BYPASS } from '../../../src/events/tenant.events';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
 
 describe('BypassService', () => {
@@ -9,8 +8,6 @@ describe('BypassService', () => {
   let mockPool: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockStore: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockEventEmitter: any;
 
   beforeEach(() => {
     mockClient = {
@@ -22,26 +19,16 @@ describe('BypassService', () => {
     };
     mockStore = {
       isBypassActive: jest.fn().mockReturnValue(true),
-      getIdOrNull: jest.fn().mockReturnValue('tenant-abc'),
-      getRequestId: jest.fn().mockReturnValue('req-123'),
-      getBypassMethod: jest.fn().mockReturnValue('getAllData'),
-      getBypassClassName: jest.fn().mockReturnValue('AdminController'),
-    };
-    mockEventEmitter = {
-      emit: jest.fn(),
     };
   });
 
-  const createService = (
-    bypassOptions?: { auditEnabled?: boolean },
-  ): BypassService => {
+  const createService = (): BypassService => {
     const options: TenantModuleOptions = {
       resolver: { type: 'header' },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       database: { pool: mockPool as any },
-      bypass: bypassOptions,
     };
-    return new BypassService(options, mockStore, mockEventEmitter);
+    return new BypassService(options, mockStore);
   };
 
   it('should return raw PoolClient when bypass is active', async () => {
@@ -57,67 +44,6 @@ describe('BypassService', () => {
     const service = createService();
 
     await expect(service.getConnection()).rejects.toThrow('@BypassRLS()');
-  });
-
-  it('should emit TENANT_BYPASS audit event when auditEnabled', async () => {
-    const service = createService({ auditEnabled: true });
-    await service.getConnection();
-
-    expect(mockEventEmitter.emit).toHaveBeenCalledWith(
-      TENANT_BYPASS,
-      expect.objectContaining({
-        tenantId: 'tenant-abc',
-        requestId: 'req-123',
-        timestamp: expect.any(Date),
-      }),
-    );
-  });
-
-  it('should read method/className from store for audit event', async () => {
-    const service = createService({ auditEnabled: true });
-    await service.getConnection();
-
-    expect(mockEventEmitter.emit).toHaveBeenCalledWith(
-      TENANT_BYPASS,
-      expect.objectContaining({
-        method: 'getAllData',
-        className: 'AdminController',
-      }),
-    );
-  });
-
-  it('should fall back to "unknown" when bypass metadata is not set', async () => {
-    mockStore.getBypassMethod.mockReturnValue(undefined);
-    mockStore.getBypassClassName.mockReturnValue(undefined);
-    const service = createService({ auditEnabled: true });
-    await service.getConnection();
-
-    expect(mockEventEmitter.emit).toHaveBeenCalledWith(
-      TENANT_BYPASS,
-      expect.objectContaining({
-        method: 'unknown',
-        className: 'unknown',
-      }),
-    );
-  });
-
-  it('should not emit audit event when auditEnabled is false', async () => {
-    const service = createService({ auditEnabled: false });
-    await service.getConnection();
-
-    expect(mockEventEmitter.emit).not.toHaveBeenCalled();
-  });
-
-  it('should emit audit event by default (auditEnabled undefined)', async () => {
-    const service = createService(undefined);
-    await service.getConnection();
-
-    expect(mockEventEmitter.emit).toHaveBeenCalledWith(
-      TENANT_BYPASS,
-      expect.objectContaining({
-        tenantId: 'tenant-abc',
-      }),
-    );
   });
 
   describe('withBypassConnection', () => {
