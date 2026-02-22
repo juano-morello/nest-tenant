@@ -101,6 +101,57 @@ describe('TenantGuard', () => {
     expect(guard.canActivate(ctx)).toBe(true);
   });
 
+  describe('excludePaths wildcard patterns', () => {
+    beforeEach(() => {
+      mockStore.hasTenant.mockReturnValue(false);
+    });
+
+    it('should match wildcard pattern /api/* against /api/health', () => {
+      const guard = createGuard({ guard: { excludePaths: ['/api/*'] } });
+      const ctx = createMockContext({ url: '/api/health' });
+      expect(guard.canActivate(ctx)).toBe(true);
+    });
+
+    it('should match wildcard pattern /api/* against /api/v1/status', () => {
+      const guard = createGuard({ guard: { excludePaths: ['/api/*'] } });
+      const ctx = createMockContext({ url: '/api/v1/status' });
+      expect(guard.canActivate(ctx)).toBe(true);
+    });
+
+    it('should match wildcard pattern /health* against /health', () => {
+      const guard = createGuard({ guard: { excludePaths: ['/health*'] } });
+      const ctx = createMockContext({ url: '/health' });
+      expect(guard.canActivate(ctx)).toBe(true);
+    });
+
+    it('should match wildcard pattern /health* against /healthcheck', () => {
+      const guard = createGuard({ guard: { excludePaths: ['/health*'] } });
+      const ctx = createMockContext({ url: '/healthcheck' });
+      expect(guard.canActivate(ctx)).toBe(true);
+    });
+
+    it('should NOT match exact pattern /health against /healthcheck (backward compat)', () => {
+      const guard = createGuard({ guard: { excludePaths: ['/health'] } });
+      const ctx = createMockContext({ url: '/healthcheck' });
+      expect(() => guard.canActivate(ctx)).toThrow(TenantNotFoundError);
+    });
+
+    it('should match wildcard pattern with query string stripped', () => {
+      const guard = createGuard({ guard: { excludePaths: ['/api/public/*'] } });
+      const ctx = createMockContext({ url: '/api/public/docs?format=json' });
+      expect(guard.canActivate(ctx)).toBe(true);
+    });
+
+    it('should support mixed exact and wildcard patterns', () => {
+      const guard = createGuard({
+        guard: { excludePaths: ['/health', '/api/public/*'] },
+      });
+      expect(guard.canActivate(createMockContext({ url: '/health' }))).toBe(true);
+      expect(guard.canActivate(createMockContext({ url: '/api/public/docs' }))).toBe(true);
+      expect(() => guard.canActivate(createMockContext({ url: '/other' }))).toThrow(TenantNotFoundError);
+    });
+  });
+
   it('should check class-level @PublicRoute() decorator', () => {
     // When getAllAndOverride is called with handler + class targets,
     // returning true means the class-level decorator was found

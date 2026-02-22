@@ -6,6 +6,7 @@ import {
   MiddlewareConsumer,
   Module,
   NestModule,
+  OnModuleDestroy,
   OnModuleInit,
   Provider,
 } from '@nestjs/common';
@@ -34,7 +35,7 @@ import { BypassRLSInterceptor } from './interceptors/bypass-rls.interceptor';
 
 @Global()
 @Module({})
-export class TenantModule implements NestModule, OnModuleInit {
+export class TenantModule implements NestModule, OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(TenantModule.name);
 
   constructor(
@@ -160,6 +161,10 @@ export class TenantModule implements NestModule, OnModuleInit {
     } finally {
       client.release();
     }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    this.logger.log('TenantModule is shutting down');
   }
 }
 

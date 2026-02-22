@@ -50,7 +50,7 @@ export class TenantGuard implements CanActivate {
       const url: string = request.url ?? request.path ?? '';
       // Strip query string for matching
       const path = url.split('?')[0];
-      if (excludePaths.includes(path)) {
+      if (excludePaths.some((pattern) => this.matchesExcludePath(path, pattern))) {
         return true;
       }
     }
@@ -67,6 +67,18 @@ export class TenantGuard implements CanActivate {
     }
 
     throw new TenantNotFoundError();
+  }
+
+  /**
+   * Matches a request path against an exclude pattern.
+   * Supports exact strings and trailing wildcard `*` patterns.
+   * Example: `/api/public/*` matches `/api/public/health` and `/api/public/docs/swagger`.
+   */
+  private matchesExcludePath(path: string, pattern: string): boolean {
+    if (pattern.endsWith('*')) {
+      return path.startsWith(pattern.slice(0, -1));
+    }
+    return path === pattern;
   }
 }
 
