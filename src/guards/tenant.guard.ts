@@ -13,6 +13,10 @@ import { TenantNotFoundError } from '../errors/tenant-not-found.error';
 /**
  * Global guard that ensures a tenant context is present on non-public routes.
  *
+ * When `guard.enabled: false` is set in module options, this guard is not
+ * registered at all — a no-op guard is used instead (see `TenantModule.forRootAsync()`
+ * and the conditional check in `TenantModule.forRoot()`).
+ *
  * Check order:
  * 1. @PublicRoute() metadata (method or class level) → allow
  * 2. excludePaths from module options → allow
@@ -29,11 +33,6 @@ export class TenantGuard implements CanActivate {
   ) {}
 
   canActivate(context: ExecutionContext): boolean {
-    // 0. If guard is disabled, allow everything
-    if (this.options.guard?.enabled === false) {
-      return true;
-    }
-
     // 1. Check @PublicRoute() on handler or class
     const isPublic = this.reflector.getAllAndOverride<boolean>(
       PUBLIC_ROUTE_KEY,

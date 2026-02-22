@@ -1,4 +1,5 @@
 import {
+  CanActivate,
   DynamicModule,
   Global,
   Inject,
@@ -10,7 +11,7 @@ import {
   OnModuleInit,
   Provider,
 } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 
 import {
@@ -29,6 +30,7 @@ import { TenantContextMiddleware } from './context/tenant-context.middleware';
 import { TenantContext } from './context/tenant-context.service';
 import { SessionManager } from './session/session-manager';
 import { TenantAwarePool } from './session/tenant-aware-pool';
+import { ConnectionTracker } from './session/connection-tracker';
 import { BypassService } from './session/bypass.service';
 import { TenantGuard } from './guards/tenant.guard';
 import { BypassRLSInterceptor } from './interceptors/bypass-rls.interceptor';
@@ -41,6 +43,7 @@ export class TenantModule implements NestModule, OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(TENANT_MODULE_OPTIONS)
     private readonly options: TenantModuleOptions,
+    private readonly connectionTracker: ConnectionTracker,
   ) {}
 
   static forRoot(options: TenantModuleOptions): DynamicModule {
@@ -52,6 +55,7 @@ export class TenantModule implements NestModule, OnModuleInit, OnModuleDestroy {
       },
       TenantStore,
       SessionManager,
+      ConnectionTracker,
       TenantAwarePool,
       BypassService,
       TenantContext,
@@ -90,10 +94,24 @@ export class TenantModule implements NestModule, OnModuleInit, OnModuleDestroy {
         },
         TenantStore,
         SessionManager,
+        ConnectionTracker,
         TenantAwarePool,
         BypassService,
         TenantContext,
-        { provide: APP_GUARD, useClass: TenantGuard },
+        {
+          provide: APP_GUARD,
+          useFactory: (
+            opts: TenantModuleOptions,
+            reflector: Reflector,
+            store: TenantStore,
+          ): CanActivate => {
+            if (opts.guard?.enabled === false) {
+              return { canActivate: () => true };
+            }
+            return new TenantGuard(reflector, opts, store);
+          },
+          inject: [TENANT_MODULE_OPTIONS, Reflector, TenantStore],
+        },
         { provide: APP_INTERCEPTOR, useClass: BypassRLSInterceptor },
       ],
       exports: [
@@ -172,6 +190,31 @@ export class TenantModule implements NestModule, OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.logger.log('TenantModule is shutting down');
+
+    const activeCount = this.connectionTracker.activeCount;
+    if (activeCount > 0) {
+      this.logger.warn(
+        `Waiting for ${activeCount} active connection(s) to drain before shutdown`,
+      );
+
+      const timeoutMs = this.options.database.shutdownTimeoutMs ?? 5000;
+
+      const drained = await Promise.race([
+        this.connectionTracker.waitForDrain().then(() => true),
+        new Promise<false>((resolve) =>
+          setTimeout(() => resolve(false), timeoutMs),
+        ),
+      ]);
+
+      if (!drained) {
+        this.logger.error(
+          `Shutdown timeout (${timeoutMs}ms) exceeded. ` +
+            `${this.connectionTracker.activeCount} connection(s) still active. Proceeding with shutdown.`,
+        );
+      } else {
+        this.logger.log('All connections drained successfully');
+      }
+    }
   }
 }
 
