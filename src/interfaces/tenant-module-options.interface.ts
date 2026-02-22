@@ -1,0 +1,120 @@
+import { ModuleMetadata, Type } from '@nestjs/common';
+import { Pool } from 'pg';
+import { TenantResolver } from './tenant-resolver.interface';
+
+// ─── Resolver Configs ─────────────────────────────────────────────
+
+/** Extract tenant ID from a specific HTTP request header. */
+export interface HeaderResolverConfig {
+  type: 'header';
+  /** Header name to read. Default: `'x-tenant-id'`. Compared case-insensitively. */
+  headerName?: string;
+}
+
+/** Extract tenant ID from a signed or unsigned JWT claim. */
+export interface JwtResolverConfig {
+  type: 'jwt';
+  /** Dot-path to the claim containing the tenant ID. Default: `'tenantId'`. */
+  claimKey?: string;
+  /**
+   * Secret or public key for token verification.
+   * Omit to skip verification (assumes upstream guard already verified).
+   */
+  jwtSecret?: string | Buffer;
+}
+
+/** Extract tenant ID from the leftmost (or Nth) subdomain segment. */
+export interface SubdomainResolverConfig {
+  type: 'subdomain';
+  /** Zero-based subdomain segment index. Default: `0` (leftmost). */
+  position?: number;
+}
+
+/**
+ * Provide a custom resolver — either a plain function or a NestJS injectable class.
+ * Class-based resolvers support full dependency injection.
+ */
+export interface CustomResolverConfig {
+  type: 'custom';
+  resolver: TenantResolverFn | Type<TenantResolver>;
+}
+
+/** Plain function resolver signature. */
+export type TenantResolverFn = (
+  request: Request,
+) => string | null | Promise<string | null>;
+
+/** Union of all resolver configurations. */
+export type ResolverConfig =
+  | HeaderResolverConfig
+  | JwtResolverConfig
+  | SubdomainResolverConfig
+  | CustomResolverConfig;
+
+// ─── Module Options ───────────────────────────────────────────────
+
+export interface TenantModuleOptions {
+  /** How to extract the tenant ID from each incoming request. */
+  resolver: ResolverConfig;
+
+  /** PostgreSQL connection and session variable settings. */
+  database: {
+    /** A `pg.Pool` instance. The library does NOT create or own this pool. */
+    pool: Pool;
+    /**
+     * PostgreSQL session variable name set via `set_config()`.
+     * Must be a custom variable in `namespace.name` format.
+     * Default: `'app.current_tenant'`.
+     */
+    sessionVariable?: string;
+  };
+
+  /** Tenant guard behavior. */
+  guard?: {
+    /** Whether to register TenantGuard as a global guard. Default: `true`. */
+    enabled?: boolean;
+    /** URL paths that bypass the guard entirely (no decorator needed). */
+    excludePaths?: string[];
+    /**
+     * What to do when no tenant is resolved on a non-public route.
+     * - `'throw'` (default): throw `TenantNotFoundError` (HTTP 403).
+     * - `'skip'`: allow the request through without tenant context.
+     */
+    onMissingTenant?: 'throw' | 'skip';
+  };
+
+  /** RLS bypass settings. */
+  bypass?: {
+    /** Emit `tenant.bypass` event when `@BypassRLS()` is used. Default: `true`. */
+    auditEnabled?: boolean;
+  };
+
+  /** Context propagation settings. */
+  context?: {
+    /** Add `tenant_id` to structured log context (Pino/Winston). Default: `true`. */
+    propagateToLogs?: boolean;
+  };
+}
+
+// ─── Async Module Options ─────────────────────────────────────────
+
+export interface TenantModuleOptionsFactory {
+  createTenantModuleOptions():
+    | TenantModuleOptions
+    | Promise<TenantModuleOptions>;
+}
+
+export interface TenantModuleAsyncOptions
+  extends Pick<ModuleMetadata, 'imports'> {
+  /** Tokens to inject into the factory function. */
+  inject?: any[];
+  /** Factory function returning module options. */
+  useFactory?: (
+    ...args: any[]
+  ) => TenantModuleOptions | Promise<TenantModuleOptions>;
+  /** Class that implements TenantModuleOptionsFactory. Instantiated by NestJS DI. */
+  useClass?: Type<TenantModuleOptionsFactory>;
+  /** Existing provider that implements TenantModuleOptionsFactory. */
+  useExisting?: Type<TenantModuleOptionsFactory>;
+}
+
