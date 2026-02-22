@@ -136,6 +136,13 @@ export class TenantModule implements NestModule, OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit(): Promise<void> {
+    if (this.options.context?.propagateToLogs) {
+      this.logger.warn(
+        'context.propagateToLogs is enabled but this feature is not yet implemented. ' +
+          'It will be ignored until a future release provides log-context propagation.',
+      );
+    }
+
     const sessionVariable =
       this.options.database.sessionVariable ?? DEFAULT_SESSION_VARIABLE;
     const pool = this.options.database.pool;
