@@ -20,6 +20,8 @@ describe('BypassService', () => {
       isBypassActive: jest.fn().mockReturnValue(true),
       getIdOrNull: jest.fn().mockReturnValue('tenant-abc'),
       getRequestId: jest.fn().mockReturnValue('req-123'),
+      getBypassMethod: jest.fn().mockReturnValue('getAllData'),
+      getBypassClassName: jest.fn().mockReturnValue('AdminController'),
     };
     mockEventEmitter = {
       emit: jest.fn(),
@@ -66,6 +68,34 @@ describe('BypassService', () => {
     );
   });
 
+  it('should read method/className from store for audit event', async () => {
+    const service = createService({ auditEnabled: true });
+    await service.getConnection();
+
+    expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+      TENANT_BYPASS,
+      expect.objectContaining({
+        method: 'getAllData',
+        className: 'AdminController',
+      }),
+    );
+  });
+
+  it('should fall back to "unknown" when bypass metadata is not set', async () => {
+    mockStore.getBypassMethod.mockReturnValue(undefined);
+    mockStore.getBypassClassName.mockReturnValue(undefined);
+    const service = createService({ auditEnabled: true });
+    await service.getConnection();
+
+    expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+      TENANT_BYPASS,
+      expect.objectContaining({
+        method: 'unknown',
+        className: 'unknown',
+      }),
+    );
+  });
+
   it('should not emit audit event when auditEnabled is false', async () => {
     const service = createService({ auditEnabled: false });
     await service.getConnection();
@@ -83,6 +113,42 @@ describe('BypassService', () => {
         tenantId: 'tenant-abc',
       }),
     );
+  });
+
+  describe('withBypassConnection', () => {
+    it('should execute callback with a PoolClient and release it', async () => {
+      const service = createService();
+      const callback = jest.fn().mockResolvedValue('result');
+
+      const result = await service.withBypassConnection(callback);
+
+      expect(result).toBe('result');
+      expect(callback).toHaveBeenCalledWith(mockClient);
+      expect(mockClient.release).toHaveBeenCalledTimes(1);
+    });
+
+    it('should release client even when callback throws', async () => {
+      const service = createService();
+      const error = new Error('callback failed');
+      const callback = jest.fn().mockRejectedValue(error);
+
+      await expect(service.withBypassConnection(callback)).rejects.toThrow(
+        'callback failed',
+      );
+      expect(mockClient.release).toHaveBeenCalledTimes(1);
+    });
+
+    it('should throw when bypass is not active', async () => {
+      mockStore.isBypassActive.mockReturnValue(false);
+      const service = createService();
+      const callback = jest.fn();
+
+      await expect(service.withBypassConnection(callback)).rejects.toThrow(
+        '@BypassRLS()',
+      );
+      expect(callback).not.toHaveBeenCalled();
+      expect(mockClient.release).not.toHaveBeenCalled();
+    });
   });
 });
 

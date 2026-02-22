@@ -50,11 +50,14 @@ export class BypassRLSInterceptor implements NestInterceptor {
     // Activate bypass in the AsyncLocalStorage context
     this.store.setBypass(true);
 
+    // Store handler metadata so downstream services (e.g. BypassService) can read it
+    const handler = context.getHandler();
+    const cls = context.getClass();
+    this.store.setBypassMetadata(handler.name, cls.name);
+
     // Emit audit event unless explicitly disabled
     const auditEnabled = this.options.bypass?.auditEnabled !== false;
     if (auditEnabled) {
-      const handler = context.getHandler();
-      const cls = context.getClass();
       const event: TenantBypassEvent = {
         tenantId: this.store.getIdOrNull(),
         method: handler.name,

@@ -42,6 +42,7 @@ describe('BypassRLSInterceptor', () => {
     };
     mockStore = {
       setBypass: jest.fn(),
+      setBypassMetadata: jest.fn(),
       getIdOrNull: jest.fn().mockReturnValue('tenant-abc'),
       getRequestId: jest.fn().mockReturnValue('req-123'),
     };
@@ -128,6 +129,26 @@ describe('BypassRLSInterceptor', () => {
         timestamp: expect.any(Date),
       }),
     );
+  });
+
+  it('should store bypass metadata (method/className) in TenantStore', async () => {
+    (reflector.get as jest.Mock).mockReturnValue(true);
+    const interceptor = createInterceptor();
+    const ctx = createMockContext('getAllData', 'AdminController');
+    const next = createMockCallHandler();
+
+    await lastValueFrom(interceptor.intercept(ctx, next));
+    expect(mockStore.setBypassMetadata).toHaveBeenCalledWith('getAllData', 'AdminController');
+  });
+
+  it('should not store bypass metadata on non-decorated handlers', async () => {
+    (reflector.get as jest.Mock).mockReturnValue(undefined);
+    const interceptor = createInterceptor();
+    const ctx = createMockContext();
+    const next = createMockCallHandler();
+
+    await lastValueFrom(interceptor.intercept(ctx, next));
+    expect(mockStore.setBypassMetadata).not.toHaveBeenCalled();
   });
 
   it('should not emit audit event when auditEnabled is false', async () => {

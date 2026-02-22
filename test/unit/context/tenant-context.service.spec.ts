@@ -9,7 +9,7 @@ describe('TenantContext', () => {
   let context: TenantContext;
   let store: jest.Mocked<Pick<TenantStore, 'getId' | 'getIdOrNull' | 'hasTenant'>>;
   let pool: jest.Mocked<Pick<TenantAwarePool, 'getConnection' | 'withConnection'>>;
-  let bypass: jest.Mocked<Pick<BypassService, 'getConnection'>>;
+  let bypass: jest.Mocked<Pick<BypassService, 'getConnection' | 'withBypassConnection'>>;
 
   beforeEach(() => {
     store = {
@@ -25,6 +25,7 @@ describe('TenantContext', () => {
 
     bypass = {
       getConnection: jest.fn(),
+      withBypassConnection: jest.fn(),
     };
 
     context = new TenantContext(
@@ -96,6 +97,17 @@ describe('TenantContext', () => {
     expect(result).toBe('result');
     expect(pool.withConnection).toHaveBeenCalledTimes(1);
     expect(pool.withConnection).toHaveBeenCalledWith(callback);
+  });
+
+  it('should delegate withBypassConnection() to BypassService', async () => {
+    const callback = jest.fn().mockResolvedValue('bypass-result');
+    bypass.withBypassConnection.mockResolvedValue('bypass-result');
+
+    const result = await context.withBypassConnection(callback);
+
+    expect(result).toBe('bypass-result');
+    expect(bypass.withBypassConnection).toHaveBeenCalledTimes(1);
+    expect(bypass.withBypassConnection).toHaveBeenCalledWith(callback);
   });
 
   it('should delegate withTransaction() to TenantAwarePool.withConnection()', async () => {

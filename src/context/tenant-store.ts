@@ -13,6 +13,10 @@ export interface TenantStoreData {
   bypassRLS: boolean;
   /** Unique request identifier for audit/tracing. */
   requestId: string;
+  /** Handler method name that activated the bypass (set by BypassRLSInterceptor). */
+  bypassMethod?: string;
+  /** Controller class name that activated the bypass (set by BypassRLSInterceptor). */
+  bypassClassName?: string;
 }
 
 /**
@@ -88,6 +92,36 @@ export class TenantStore {
   getRequestId(): string {
     const data = this.storage.getStore();
     return data?.requestId ?? 'unknown';
+  }
+
+  /**
+   * Store the handler method name and controller class name that activated the bypass.
+   * Called by BypassRLSInterceptor alongside setBypass(true).
+   */
+  setBypassMetadata(method: string, className: string): void {
+    const data = this.storage.getStore();
+    if (data) {
+      data.bypassMethod = method;
+      data.bypassClassName = className;
+    }
+  }
+
+  /**
+   * Get the handler method name that activated the bypass.
+   * Returns undefined if no bypass metadata has been set.
+   */
+  getBypassMethod(): string | undefined {
+    const data = this.storage.getStore();
+    return data?.bypassMethod;
+  }
+
+  /**
+   * Get the controller class name that activated the bypass.
+   * Returns undefined if no bypass metadata has been set.
+   */
+  getBypassClassName(): string | undefined {
+    const data = this.storage.getStore();
+    return data?.bypassClassName;
   }
 }
 

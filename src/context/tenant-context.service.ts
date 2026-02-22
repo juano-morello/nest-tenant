@@ -57,9 +57,25 @@ export class TenantContext {
   /**
    * Get a raw PoolClient without SET LOCAL (bypasses RLS).
    * Requires @BypassRLS() decorator on the controller method.
+   *
+   * @deprecated Use `withBypassConnection()` instead — it automatically releases
+   * the connection back to the pool, preventing connection leaks.
    */
   async getBypassConnection(): Promise<PoolClient> {
     return this.bypass.getConnection();
+  }
+
+  /**
+   * Execute a callback with a bypass connection that is automatically released.
+   * Guarantees the connection is returned to the pool even if the callback throws.
+   * Requires @BypassRLS() decorator on the controller method.
+   *
+   * Prefer this over `getBypassConnection()` to avoid connection leaks.
+   */
+  async withBypassConnection<T>(
+    callback: (client: PoolClient) => Promise<T>,
+  ): Promise<T> {
+    return this.bypass.withBypassConnection(callback);
   }
 
   /**

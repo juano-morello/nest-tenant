@@ -32,8 +32,8 @@ export class BypassService {
     if (auditEnabled) {
       const event: TenantBypassEvent = {
         tenantId: this.store.getIdOrNull(),
-        method: 'unknown',
-        className: 'unknown',
+        method: this.store.getBypassMethod() ?? 'unknown',
+        className: this.store.getBypassClassName() ?? 'unknown',
         requestId: this.store.getRequestId(),
         timestamp: new Date(),
       };
@@ -41,6 +41,23 @@ export class BypassService {
     }
 
     return client;
+  }
+
+  /**
+   * Execute a callback with a bypass connection that is automatically released.
+   * Guarantees the connection is returned to the pool even if the callback throws.
+   *
+   * Prefer this over `getConnection()` to avoid connection leaks.
+   */
+  async withBypassConnection<T>(
+    callback: (client: PoolClient) => Promise<T>,
+  ): Promise<T> {
+    const client = await this.getConnection();
+    try {
+      return await callback(client);
+    } finally {
+      client.release();
+    }
   }
 }
 
