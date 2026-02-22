@@ -55,3 +55,14 @@ export {
   ResolverFactory,
 } from './resolvers';
 
+// Decorators
+export { CurrentTenant } from './decorators/current-tenant.decorator';
+export { PublicRoute } from './decorators/public-route.decorator';
+export { BypassRLS } from './decorators/bypass-rls.decorator';
+
+// Guards
+export { TenantGuard } from './guards/tenant.guard';
+
+// Interceptors
+export { BypassRLSInterceptor } from './interceptors/bypass-rls.interceptor';
+
