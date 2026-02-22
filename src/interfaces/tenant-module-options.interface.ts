@@ -1,6 +1,7 @@
 import { ModuleMetadata, Type } from '@nestjs/common';
 import { Pool } from 'pg';
 import { TenantResolver } from './tenant-resolver.interface';
+import { TenantRequest } from './tenant-request.interface';
 
 // ─── Resolver Configs ─────────────────────────────────────────────
 
@@ -41,7 +42,7 @@ export interface CustomResolverConfig {
 
 /** Plain function resolver signature. */
 export type TenantResolverFn = (
-  request: Request,
+  request: TenantRequest,
 ) => string | null | Promise<string | null>;
 
 /** Union of all resolver configurations. */
@@ -67,6 +68,17 @@ export interface TenantModuleOptions {
      * Default: `'app.current_tenant'`.
      */
     sessionVariable?: string;
+    /**
+     * Maximum allowed length for tenant IDs.
+     * Must be greater than 0. Default: `256`.
+     */
+    maxTenantIdLength?: number;
+    /**
+     * Custom validation function for tenant IDs.
+     * Return `true` to accept, `false` to reject.
+     * If the function throws, the error is wrapped in a `TenantSessionError`.
+     */
+    tenantIdValidator?: (tenantId: string) => boolean;
   };
 
   /** Tenant guard behavior. */
@@ -91,7 +103,11 @@ export interface TenantModuleOptions {
 
   /** Context propagation settings. */
   context?: {
-    /** Add `tenant_id` to structured log context (Pino/Winston). Default: `true`. */
+    /**
+     * Add `tenant_id` to structured log context (Pino/Winston). Default: `false`.
+     *
+     * @experimental This feature is not yet implemented and may change in a future release.
+     */
     propagateToLogs?: boolean;
   };
 }

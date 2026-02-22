@@ -5,10 +5,13 @@ import { TenantModuleOptions } from '../interfaces/tenant-module-options.interfa
 import { TenantSessionError } from '../errors/tenant-session.error';
 
 const SESSION_VARIABLE_REGEX = /^[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*$/;
+const DEFAULT_MAX_TENANT_ID_LENGTH = 256;
 
 @Injectable()
 export class SessionManager {
   readonly sessionVariable: string;
+  private readonly maxTenantIdLength: number;
+  private readonly tenantIdValidator?: (tenantId: string) => boolean;
 
   constructor(
     @Inject(TENANT_MODULE_OPTIONS) options: TenantModuleOptions,
@@ -22,6 +25,17 @@ export class SessionManager {
           `Must be in 'namespace.name' format (e.g., 'app.current_tenant').`,
       );
     }
+
+    this.maxTenantIdLength =
+      options.database.maxTenantIdLength ?? DEFAULT_MAX_TENANT_ID_LENGTH;
+
+    if (this.maxTenantIdLength <= 0) {
+      throw new Error(
+        `maxTenantIdLength must be greater than 0, received ${this.maxTenantIdLength}.`,
+      );
+    }
+
+    this.tenantIdValidator = options.database.tenantIdValidator;
   }
 
   async setTenant(client: PoolClient, tenantId: string): Promise<void> {
@@ -30,6 +44,39 @@ export class SessionManager {
         this.sessionVariable,
         new Error('Tenant ID must not be empty or whitespace-only'),
       );
+    }
+
+    if (tenantId.length > this.maxTenantIdLength) {
+      throw new TenantSessionError(
+        this.sessionVariable,
+        new Error(
+          `Tenant ID length ${tenantId.length} exceeds maximum allowed length of ${this.maxTenantIdLength}.`,
+        ),
+      );
+    }
+
+    if (this.tenantIdValidator) {
+      try {
+        const isValid = this.tenantIdValidator(tenantId);
+        if (!isValid) {
+          throw new TenantSessionError(
+            this.sessionVariable,
+            new Error(
+              `Tenant ID '${tenantId}' failed custom validation.`,
+            ),
+          );
+        }
+      } catch (error) {
+        if (error instanceof TenantSessionError) {
+          throw error;
+        }
+        throw new TenantSessionError(
+          this.sessionVariable,
+          error instanceof Error
+            ? error
+            : new Error(String(error)),
+        );
+      }
     }
 
     try {
