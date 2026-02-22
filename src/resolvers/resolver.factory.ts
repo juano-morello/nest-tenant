@@ -65,6 +65,7 @@ export class ResolverFactory {
       default: {
         const exhaustiveCheck: never = config;
         throw new Error(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           `Unknown resolver type: ${(exhaustiveCheck as any).type}`,
         );
       }
@@ -77,6 +78,7 @@ export class ResolverFactory {
  * Checks if the function's prototype has a `resolve` method — this is
  * minification-safe (unlike `fn.toString().startsWith('class ')`).
  */
+// eslint-disable-next-line @typescript-eslint/ban-types
 function isClass(fn: Function): boolean {
   return (
     typeof fn === 'function' &&

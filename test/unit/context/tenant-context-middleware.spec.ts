@@ -1,8 +1,8 @@
 import { TenantContextMiddleware } from '../../../src/context/tenant-context.middleware';
-import { TenantStore, TenantStoreData } from '../../../src/context/tenant-store';
+import { TenantStore } from '../../../src/context/tenant-store';
 import { TenantResolver } from '../../../src/interfaces/tenant-resolver.interface';
 import { TENANT_RESOLVED, TENANT_ERROR } from '../../../src/events/tenant.events';
-import { Request, Response, NextFunction } from 'express';
+import { Request, Response } from 'express';
 
 describe('TenantContextMiddleware', () => {
   let middleware: TenantContextMiddleware;
@@ -15,6 +15,7 @@ describe('TenantContextMiddleware', () => {
 
   beforeEach(() => {
     store = new TenantStore();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     resolver = { resolve: jest.fn() } as any;
     emitter = { emit: jest.fn() };
     req = { headers: {} };
@@ -24,6 +25,7 @@ describe('TenantContextMiddleware', () => {
     middleware = new TenantContextMiddleware(
       resolver,
       store,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       emitter as any,
     );
   });
@@ -145,6 +147,7 @@ describe('TenantContextMiddleware', () => {
 
     await middleware.use(req as Request, res as Response, next);
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect((req as any)['__tenantId']).toBe('tenant-xyz');
   });
 });

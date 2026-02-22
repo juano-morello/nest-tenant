@@ -91,6 +91,7 @@ describe('Connection Pool Safety', () => {
 
   it('should handle connection failure gracefully', async () => {
     const client = await smallPool.connect();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const pid = (client as any).processID;
 
     // Kill the backend process from superuser

@@ -16,6 +16,7 @@ describe('Global Rows', () => {
     await cleanAndReseed(superPool);
   });
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async function queryConfigAsTenant(tenantId: string): Promise<any[]> {
     const client = await appPool.connect();
     try {

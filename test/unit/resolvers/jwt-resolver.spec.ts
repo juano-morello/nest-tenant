@@ -2,7 +2,9 @@ import * as jwt from 'jsonwebtoken';
 import { JwtResolver } from '../../../src/resolvers/jwt.resolver';
 import { DEFAULT_CLAIM_KEY } from '../../../src/constants';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mockRequest(headers: Record<string, any> = {}): Request {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { headers } as any;
 }
 

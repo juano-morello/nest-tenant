@@ -4,10 +4,15 @@ import { TENANT_SESSION_SET } from '../../../src/events/tenant.events';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
 
 describe('TenantAwarePool', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockClient: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockPool: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockSessionManager: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockStore: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockEventEmitter: any;
   let options: TenantModuleOptions;
   let tenantAwarePool: TenantAwarePool;
@@ -33,12 +38,16 @@ describe('TenantAwarePool', () => {
     };
     options = {
       resolver: { type: 'header' },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       database: { pool: mockPool as any },
     };
     tenantAwarePool = new TenantAwarePool(
       options,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       mockSessionManager as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       mockStore as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       mockEventEmitter as any,
     );
   });
@@ -116,6 +125,7 @@ describe('TenantAwarePool', () => {
 
     expect(result).toBe('result');
     const commitCalls = mockClient.query.mock.calls.filter(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (call: any[]) => call[0] === 'COMMIT',
     );
     expect(commitCalls).toHaveLength(1);
@@ -131,6 +141,7 @@ describe('TenantAwarePool', () => {
 
     expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
     const commitCalls = mockClient.query.mock.calls.filter(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (call: any[]) => call[0] === 'COMMIT',
     );
     expect(commitCalls).toHaveLength(0);
@@ -144,6 +155,7 @@ describe('TenantAwarePool', () => {
     await connection.release(); // Second call should be no-op
 
     const commitCalls = mockClient.query.mock.calls.filter(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (call: any[]) => call[0] === 'COMMIT',
     );
     expect(commitCalls).toHaveLength(1);
@@ -174,6 +186,7 @@ describe('TenantAwarePool', () => {
     await connection.rollback(); // Second call should be no-op
 
     const rollbackCalls = mockClient.query.mock.calls.filter(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (call: any[]) => call[0] === 'ROLLBACK',
     );
     expect(rollbackCalls).toHaveLength(1);

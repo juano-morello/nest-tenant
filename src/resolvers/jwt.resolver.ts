@@ -21,6 +21,7 @@ export class JwtResolver implements TenantResolver {
   }
 
   resolve(request: Request): string | null {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const headers = (request as any).headers;
     if (!headers) return null;
 
@@ -35,6 +36,7 @@ export class JwtResolver implements TenantResolver {
     const jwt = this.loadJsonwebtoken();
     if (!jwt) return null;
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let payload: any;
 
     try {
@@ -70,6 +72,7 @@ export class JwtResolver implements TenantResolver {
     return this.jwt;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private getNestedValue(obj: any, path: string): unknown {
     const parts = path.split('.');
     let current = obj;

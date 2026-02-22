@@ -3,9 +3,13 @@ import { TENANT_BYPASS } from '../../../src/events/tenant.events';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
 
 describe('BypassService', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockClient: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockPool: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockStore: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockEventEmitter: any;
 
   beforeEach(() => {
@@ -33,6 +37,7 @@ describe('BypassService', () => {
   ): BypassService => {
     const options: TenantModuleOptions = {
       resolver: { type: 'header' },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       database: { pool: mockPool as any },
       bypass: bypassOptions,
     };

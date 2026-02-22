@@ -45,6 +45,7 @@ describe('Concurrent Requests', () => {
     };
 
     // Fire 50 requests in batches of 10 to avoid overwhelming the test server
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const allResults: Array<{ tenantId: string; items: any[] }> = [];
     const BATCH_SIZE = 10;
     const TOTAL = 50;
@@ -58,6 +59,7 @@ describe('Concurrent Requests', () => {
             .get('/items')
             .set('x-tenant-id', tenantId)
             .expect(200)
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             .then((res: any) => ({ tenantId, items: res.body }));
         }),
       );

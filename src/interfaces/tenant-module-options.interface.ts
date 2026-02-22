@@ -107,9 +107,11 @@ export interface TenantModuleOptionsFactory {
 export interface TenantModuleAsyncOptions
   extends Pick<ModuleMetadata, 'imports'> {
   /** Tokens to inject into the factory function. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   inject?: any[];
   /** Factory function returning module options. */
   useFactory?: (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ...args: any[]
   ) => TenantModuleOptions | Promise<TenantModuleOptions>;
   /** Class that implements TenantModuleOptionsFactory. Instantiated by NestJS DI. */

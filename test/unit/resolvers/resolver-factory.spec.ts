@@ -21,7 +21,7 @@ describe('ResolverFactory', () => {
   });
 
   it('should wrap a function resolver in FunctionResolverAdapter', () => {
-    const fn = (req: Request) => 'tenant-from-fn';
+    const fn = (_req: Request) => 'tenant-from-fn';
     const resolver = ResolverFactory.create({ type: 'custom', resolver: fn });
     expect(resolver).toBeDefined();
     expect(typeof resolver.resolve).toBe('function');
@@ -40,6 +40,7 @@ describe('ResolverFactory', () => {
     const mockInstance = new MyResolver();
     const mockModuleRef = {
       get: jest.fn().mockReturnValue(mockInstance),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any;
 
     const resolver = ResolverFactory.create(
@@ -76,9 +77,11 @@ describe('ResolverFactory', () => {
     const mockInstance = { resolve: () => 'from-di' };
     const mockModuleRef = {
       get: jest.fn().mockReturnValue(mockInstance),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any;
 
     const resolver = ResolverFactory.create(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       { type: 'custom', resolver: MinifiedResolver as any },
       mockModuleRef,
     );
@@ -89,12 +92,13 @@ describe('ResolverFactory', () => {
   });
 
   it('should treat a plain function without resolve on prototype as a function resolver', () => {
-    const fn = (req: Request) => 'plain-fn-tenant';
+    const fn = (_req: Request) => 'plain-fn-tenant';
     const resolver = ResolverFactory.create({ type: 'custom', resolver: fn });
     expect(resolver.resolve({} as Request)).toBe('plain-fn-tenant');
   });
 
   it('should throw for unknown resolver type', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const badConfig = { type: 'unknown' } as any;
     expect(() => ResolverFactory.create(badConfig)).toThrow(/Unknown resolver type/);
   });

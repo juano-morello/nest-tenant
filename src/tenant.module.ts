@@ -151,12 +151,12 @@ export class TenantModule implements NestModule, OnModuleInit, OnModuleDestroy {
       this.logger.log(
         `Startup check passed: session variable '${sessionVariable}' is writable`,
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
       await client.query('ROLLBACK').catch(() => {});
       throw new Error(
         `TenantModule startup check failed. Cannot set session variable '${sessionVariable}'. ` +
           `Run: ALTER DATABASE <your_db> SET ${sessionVariable} = ''\n` +
-          `Original error: ${error.message}`,
+          `Original error: ${error instanceof Error ? error.message : String(error)}`,
       );
     } finally {
       client.release();

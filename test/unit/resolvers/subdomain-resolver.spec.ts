@@ -1,6 +1,7 @@
 import { SubdomainResolver } from '../../../src/resolvers/subdomain.resolver';
 
 function mockRequest(hostname: string, host?: string): Request {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const req: any = {};
   if (hostname !== undefined) req.hostname = hostname;
   if (host !== undefined) req.host = host;

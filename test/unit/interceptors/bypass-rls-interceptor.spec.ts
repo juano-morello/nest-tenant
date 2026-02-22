@@ -2,12 +2,15 @@ import { of, throwError, lastValueFrom } from 'rxjs';
 import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { BypassRLSInterceptor } from '../../../src/interceptors/bypass-rls.interceptor';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { BYPASS_RLS_KEY } from '../../../src/constants';
 import { TENANT_BYPASS } from '../../../src/events/tenant.events';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
 
 function createMockContext(handlerName = 'getAllData', className = 'AdminController'): ExecutionContext {
+  // eslint-disable-next-line @typescript-eslint/ban-types
   const handler = { name: handlerName } as Function;
+  // eslint-disable-next-line @typescript-eslint/ban-types
   const cls = { name: className } as Function;
   return {
     getHandler: () => handler,
@@ -18,6 +21,7 @@ function createMockContext(handlerName = 'getAllData', className = 'AdminControl
   } as unknown as ExecutionContext;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function createMockCallHandler(response: any = 'ok'): CallHandler {
   return {
     handle: () => of(response),
@@ -32,7 +36,9 @@ function createErrorCallHandler(error: Error): CallHandler {
 
 describe('BypassRLSInterceptor', () => {
   let reflector: Partial<Reflector>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockStore: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockEventEmitter: any;
   let defaultOptions: TenantModuleOptions;
 
@@ -51,6 +57,7 @@ describe('BypassRLSInterceptor', () => {
     };
     defaultOptions = {
       resolver: { type: 'header' },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       database: { pool: {} as any },
     };
   });

@@ -14,6 +14,7 @@ describe('Error Types', () => {
       const error = new TenantNotFoundError();
       const response = error.getResponse();
       const message =
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         typeof response === 'string' ? response : (response as any).message ?? response;
       expect(String(message).toLowerCase()).toContain('tenant');
     });
@@ -22,6 +23,7 @@ describe('Error Types', () => {
       const error = new TenantNotFoundError('custom msg');
       const response = error.getResponse();
       const message =
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         typeof response === 'string' ? response : (response as any).message ?? response;
       expect(String(message)).toBe('custom msg');
     });
@@ -34,6 +36,7 @@ describe('Error Types', () => {
       const error = new TenantSessionError('app.tenant', cause);
       const response = error.getResponse();
       const message =
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         typeof response === 'string' ? response : (response as any).message ?? response;
       expect(String(message)).toContain('app.tenant');
     });

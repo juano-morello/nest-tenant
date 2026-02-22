@@ -16,8 +16,10 @@ export interface TenantScopedConnection {
    * @param text  - SQL query text with $1, $2, ... placeholders.
    * @param values - Parameter values (never interpolated into SQL).
    */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   query<T extends QueryResultRow = any>(
     text: string,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     values?: any[],
   ): Promise<QueryResult<T>>;
 

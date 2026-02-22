@@ -14,6 +14,7 @@ export class HeaderResolver implements TenantResolver {
   }
 
   resolve(request: Request): string | null {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const headers = (request as any).headers;
     if (!headers) return null;
 

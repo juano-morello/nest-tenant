@@ -1,7 +1,9 @@
 import { HeaderResolver } from '../../../src/resolvers/header.resolver';
 import { DEFAULT_HEADER_NAME } from '../../../src/constants';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mockRequest(headers: Record<string, any> = {}): Request {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { headers } as any;
 }
 

@@ -19,8 +19,10 @@ class TenantScopedConnectionImpl implements TenantScopedConnection {
     readonly tenantId: string,
   ) {}
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async query<T extends QueryResultRow = any>(
     text: string,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     values?: any[],
   ): Promise<QueryResult<T>> {
     if (this.released) {
@@ -89,6 +91,7 @@ export class TenantAwarePool {
 
     const event: TenantSessionSetEvent = {
       tenantId,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       connectionId: (client as any).processID ?? 0,
       sessionVariable: this.sessionManager.sessionVariable,
       timestamp: new Date(),

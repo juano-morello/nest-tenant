@@ -6,6 +6,7 @@ describe('SessionManager', () => {
   const createOptions = (sessionVariable?: string): TenantModuleOptions => ({
     resolver: { type: 'header' },
     database: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       pool: {} as any,
       sessionVariable,
     },
@@ -20,6 +21,7 @@ describe('SessionManager', () => {
     const manager = new SessionManager(createOptions());
     const client = createMockClient();
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await manager.setTenant(client as any, 'tenant-abc');
 
     expect(client.query).toHaveBeenCalledWith(
@@ -32,6 +34,7 @@ describe('SessionManager', () => {
     const manager = new SessionManager(createOptions('myapp.tenant'));
     const client = createMockClient();
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await manager.setTenant(client as any, 'tenant-abc');
 
     expect(client.query).toHaveBeenCalledWith(
@@ -46,6 +49,7 @@ describe('SessionManager', () => {
     client.query.mockRejectedValue(new Error('connection lost'));
 
     await expect(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       manager.setTenant(client as any, 'tenant-abc'),
     ).rejects.toThrow(TenantSessionError);
   });
@@ -55,6 +59,7 @@ describe('SessionManager', () => {
     const client = createMockClient();
 
     await expect(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       manager.setTenant(client as any, ''),
     ).rejects.toThrow(TenantSessionError);
   });
@@ -64,6 +69,7 @@ describe('SessionManager', () => {
     const client = createMockClient();
 
     await expect(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       manager.setTenant(client as any, '   '),
     ).rejects.toThrow(TenantSessionError);
   });

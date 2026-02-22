@@ -6,7 +6,9 @@ import { TenantNotFoundError } from '../../../src/errors/tenant-not-found.error'
 
 function createMockContext(overrides: {
   url?: string;
+  // eslint-disable-next-line @typescript-eslint/ban-types
   handler?: Function;
+  // eslint-disable-next-line @typescript-eslint/ban-types
   classRef?: Function;
 } = {}): ExecutionContext {
   const handler = overrides.handler ?? (() => {});
@@ -25,6 +27,7 @@ function createMockContext(overrides: {
 
 describe('TenantGuard', () => {
   let reflector: Partial<Reflector>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockStore: any;
   let defaultOptions: TenantModuleOptions;
 
@@ -37,6 +40,7 @@ describe('TenantGuard', () => {
     };
     defaultOptions = {
       resolver: { type: 'header' },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       database: { pool: {} as any },
     };
   });

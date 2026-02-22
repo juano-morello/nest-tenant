@@ -1,7 +1,7 @@
-import { Pool, PoolClient } from 'pg';
+import { Pool } from 'pg';
 import { getAppUserPool, getSuperuserPool } from './test-utils/postgres-container';
 import { cleanAndReseed } from './test-utils/cleanup';
-import { TENANT_A, TENANT_B, TENANT_C } from './test-utils/seed-tenants';
+import { TENANT_A, TENANT_B } from './test-utils/seed-tenants';
 
 describe('RLS Isolation', () => {
   let appPool: Pool;
@@ -16,6 +16,7 @@ describe('RLS Isolation', () => {
     await cleanAndReseed(superPool);
   });
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async function queryAsTenant(tenantId: string, sql: string, params?: any[]): Promise<any[]> {
     const client = await appPool.connect();
     try {
@@ -32,6 +33,7 @@ describe('RLS Isolation', () => {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async function execAsTenant(tenantId: string, sql: string, params?: any[]): Promise<number> {
     const client = await appPool.connect();
     try {

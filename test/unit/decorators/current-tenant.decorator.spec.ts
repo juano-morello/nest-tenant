@@ -21,13 +21,14 @@ function getParamDecoratorFactory() {
   return metadata[key].factory;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function createMockExecutionContext(request: Record<string, any>): ExecutionContext {
   return {
     switchToHttp: () => ({
-      getRequest: () => request as any,
+      getRequest: () => request,
     }),
-    getHandler: () => (() => {}) as any,
-    getClass: () => class {} as any,
+    getHandler: () => (() => {}),
+    getClass: () => class {},
   } as unknown as ExecutionContext;
 }
 

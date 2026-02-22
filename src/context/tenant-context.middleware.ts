@@ -33,6 +33,7 @@ export class TenantContextMiddleware implements NestMiddleware {
     let tenantId: string | null = null;
 
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       tenantId = await this.resolver.resolve(req as any);
     } catch (error) {
       // Emit error event but don't block the request — let the guard decide
@@ -45,6 +46,7 @@ export class TenantContextMiddleware implements NestMiddleware {
 
     // Set req['__tenantId'] for @CurrentTenant() decorator
     if (tenantId !== null) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (req as any)['__tenantId'] = tenantId;
 
       // Emit resolved event

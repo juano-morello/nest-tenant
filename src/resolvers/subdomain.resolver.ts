@@ -22,6 +22,7 @@ export class SubdomainResolver implements TenantResolver {
   }
 
   resolve(request: Request): string | null {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const req = request as any;
 
     // Use hostname (no port) if available, otherwise parse host header

@@ -20,7 +20,7 @@ class BypassTestController {
 
   @BypassRLS()
   @Get('admin/all')
-  async adminAll(@CurrentTenant() tenantId: string) {
+  async adminAll(@CurrentTenant() _tenantId: string) {
     const client = await this.tenantContext.getBypassConnection();
     try {
       const result = await client.query('SELECT * FROM test_items');
@@ -31,7 +31,7 @@ class BypassTestController {
   }
 
   @Get('no-bypass')
-  async noBypas(@CurrentTenant() tenantId: string) {
+  async noBypas(@CurrentTenant() _tenantId: string) {
     // This endpoint does NOT have @BypassRLS() but tries to get bypass connection
     const client = await this.tenantContext.getBypassConnection();
     try {
@@ -86,7 +86,9 @@ describe('Bypass RLS', () => {
   });
 
   it('should emit tenant.bypass audit event', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const events: any[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const listener = (event: any) => events.push(event);
     eventEmitter.on(TENANT_BYPASS, listener);
 

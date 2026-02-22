@@ -1,6 +1,5 @@
-import { Controller, Get, Module } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import {
-  TenantModule,
   TenantContext,
   CurrentTenant,
   PublicRoute,
@@ -12,7 +11,7 @@ export class TestController {
   constructor(private readonly tenantContext: TenantContext) {}
 
   @Get()
-  async findAll(@CurrentTenant() tenantId: string) {
+  async findAll(@CurrentTenant() _tenantId: string) {
     return this.tenantContext.withConnection(async (conn) => {
       const result = await conn.query('SELECT * FROM test_items');
       return result.rows;
@@ -27,7 +26,7 @@ export class TestController {
 
   @BypassRLS()
   @Get('admin/all')
-  async adminAll(@CurrentTenant() tenantId: string) {
+  async adminAll(@CurrentTenant() _tenantId: string) {
     const client = await this.tenantContext.getBypassConnection();
     try {
       const result = await client.query('SELECT * FROM test_items');
