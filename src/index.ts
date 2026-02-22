@@ -16,6 +16,7 @@ export type {
   TenantResolverFn,
   ResolverConfig,
   TenantResolver,
+  TenantRequest,
   TenantScopedConnection,
 } from './interfaces';
 

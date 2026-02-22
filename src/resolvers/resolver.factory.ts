@@ -1,6 +1,7 @@
 import { Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { TenantResolver } from '../interfaces/tenant-resolver.interface';
+import { TenantRequest } from '../interfaces/tenant-request.interface';
 import {
   ResolverConfig,
   TenantResolverFn,
@@ -15,7 +16,7 @@ import { SubdomainResolver } from './subdomain.resolver';
 class FunctionResolverAdapter implements TenantResolver {
   constructor(private readonly fn: TenantResolverFn) {}
 
-  resolve(request: Request): string | null | Promise<string | null> {
+  resolve(request: TenantRequest): string | null | Promise<string | null> {
     return this.fn(request);
   }
 }

@@ -12,5 +12,7 @@ export type {
 
 export type { TenantResolver } from './tenant-resolver.interface';
 
+export type { TenantRequest } from './tenant-request.interface';
+
 export type { TenantScopedConnection } from './tenant-scoped-connection.interface';
 

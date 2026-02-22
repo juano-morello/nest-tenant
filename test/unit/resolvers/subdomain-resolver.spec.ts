@@ -1,12 +1,11 @@
 import { SubdomainResolver } from '../../../src/resolvers/subdomain.resolver';
+import { TenantRequest } from '../../../src/interfaces/tenant-request.interface';
 
-function mockRequest(hostname: string, host?: string): Request {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const req: any = {};
+function mockRequest(hostname: string, host?: string): TenantRequest {
+  const req: TenantRequest = { headers: { host: host ?? hostname } };
   if (hostname !== undefined) req.hostname = hostname;
   if (host !== undefined) req.host = host;
-  req.headers = { host: host ?? hostname };
-  return req as Request;
+  return req;
 }
 
 describe('SubdomainResolver', () => {

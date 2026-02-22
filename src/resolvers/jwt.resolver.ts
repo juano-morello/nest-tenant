@@ -1,4 +1,5 @@
 import { TenantResolver } from '../interfaces/tenant-resolver.interface';
+import { TenantRequest } from '../interfaces/tenant-request.interface';
 import { JwtResolverConfig } from '../interfaces/tenant-module-options.interface';
 import { DEFAULT_CLAIM_KEY } from '../constants';
 
@@ -20,9 +21,8 @@ export class JwtResolver implements TenantResolver {
     this.jwtSecret = config.jwtSecret;
   }
 
-  resolve(request: Request): string | null {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const headers = (request as any).headers;
+  resolve(request: TenantRequest): string | null {
+    const headers = request.headers;
     if (!headers) return null;
 
     const authHeader = headers['authorization'] ?? headers['Authorization'];

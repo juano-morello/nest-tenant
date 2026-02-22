@@ -3,6 +3,7 @@ import { HeaderResolver } from '../../../src/resolvers/header.resolver';
 import { JwtResolver } from '../../../src/resolvers/jwt.resolver';
 import { SubdomainResolver } from '../../../src/resolvers/subdomain.resolver';
 import { TenantResolver } from '../../../src/interfaces/tenant-resolver.interface';
+import { TenantRequest } from '../../../src/interfaces/tenant-request.interface';
 
 describe('ResolverFactory', () => {
   it('should create HeaderResolver for type "header"', () => {
@@ -21,18 +22,18 @@ describe('ResolverFactory', () => {
   });
 
   it('should wrap a function resolver in FunctionResolverAdapter', () => {
-    const fn = (_req: Request) => 'tenant-from-fn';
+    const fn = (_req: TenantRequest) => 'tenant-from-fn';
     const resolver = ResolverFactory.create({ type: 'custom', resolver: fn });
     expect(resolver).toBeDefined();
     expect(typeof resolver.resolve).toBe('function');
 
-    const result = resolver.resolve({} as Request);
+    const result = resolver.resolve({ headers: {} });
     expect(result).toBe('tenant-from-fn');
   });
 
   it('should resolve class-based custom resolver from ModuleRef', () => {
     class MyResolver implements TenantResolver {
-      resolve(_request: Request): string | null {
+      resolve(_request: TenantRequest): string | null {
         return 'class-tenant';
       }
     }
@@ -54,7 +55,7 @@ describe('ResolverFactory', () => {
 
   it('should throw for class-based custom resolver without ModuleRef', () => {
     class MyResolver implements TenantResolver {
-      resolve(_request: Request): string | null {
+      resolve(_request: TenantRequest): string | null {
         return null;
       }
     }
@@ -70,7 +71,7 @@ describe('ResolverFactory', () => {
   it('should detect a minified/transpiled class with resolve on prototype', () => {
     // Simulate a transpiled class: a plain function with `resolve` on its prototype
     function MinifiedResolver() {}
-    MinifiedResolver.prototype.resolve = function (_request: Request) {
+    MinifiedResolver.prototype.resolve = function (_request: TenantRequest) {
       return 'minified-tenant';
     };
 
@@ -92,9 +93,9 @@ describe('ResolverFactory', () => {
   });
 
   it('should treat a plain function without resolve on prototype as a function resolver', () => {
-    const fn = (_req: Request) => 'plain-fn-tenant';
+    const fn = (_req: TenantRequest) => 'plain-fn-tenant';
     const resolver = ResolverFactory.create({ type: 'custom', resolver: fn });
-    expect(resolver.resolve({} as Request)).toBe('plain-fn-tenant');
+    expect(resolver.resolve({ headers: {} })).toBe('plain-fn-tenant');
   });
 
   it('should throw for unknown resolver type', () => {

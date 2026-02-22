@@ -147,7 +147,6 @@ describe('TenantContextMiddleware', () => {
 
     await middleware.use(req as Request, res as Response, next);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((req as any)['__tenantId']).toBe('tenant-xyz');
+    expect((req as Record<string, unknown>)['__tenantId']).toBe('tenant-xyz');
   });
 });

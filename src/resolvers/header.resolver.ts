@@ -1,4 +1,5 @@
 import { TenantResolver } from '../interfaces/tenant-resolver.interface';
+import { TenantRequest } from '../interfaces/tenant-request.interface';
 import { HeaderResolverConfig } from '../interfaces/tenant-module-options.interface';
 import { DEFAULT_HEADER_NAME } from '../constants';
 
@@ -13,9 +14,8 @@ export class HeaderResolver implements TenantResolver {
     this.headerName = (config.headerName ?? DEFAULT_HEADER_NAME).toLowerCase();
   }
 
-  resolve(request: Request): string | null {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const headers = (request as any).headers;
+  resolve(request: TenantRequest): string | null {
+    const headers = request.headers;
     if (!headers) return null;
 
     const value = headers[this.headerName];

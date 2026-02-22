@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 import { TENANT_RESOLVER } from '../constants';
 import { TenantResolver } from '../interfaces/tenant-resolver.interface';
+import { TenantRequest } from '../interfaces/tenant-request.interface';
 import {
   TENANT_RESOLVED,
   TENANT_ERROR,
@@ -33,8 +34,9 @@ export class TenantContextMiddleware implements NestMiddleware {
     let tenantId: string | null = null;
 
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      tenantId = await this.resolver.resolve(req as any);
+      // Express Request satisfies TenantRequest structurally; cast via unknown
+      // to bridge the nominal type boundary.
+      tenantId = await this.resolver.resolve(req as unknown as TenantRequest);
     } catch (error) {
       // Emit error event but don't block the request — let the guard decide
       this.eventEmitter.emit(TENANT_ERROR, {
@@ -46,8 +48,7 @@ export class TenantContextMiddleware implements NestMiddleware {
 
     // Set req['__tenantId'] for @CurrentTenant() decorator
     if (tenantId !== null) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (req as any)['__tenantId'] = tenantId;
+      (req as unknown as Record<string, unknown>)['__tenantId'] = tenantId;
 
       // Emit resolved event
       this.eventEmitter.emit(TENANT_RESOLVED, {

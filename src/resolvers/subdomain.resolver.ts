@@ -1,5 +1,6 @@
 import { isIP } from 'net';
 import { TenantResolver } from '../interfaces/tenant-resolver.interface';
+import { TenantRequest } from '../interfaces/tenant-request.interface';
 import { SubdomainResolverConfig } from '../interfaces/tenant-module-options.interface';
 import { DEFAULT_SUBDOMAIN_POSITION } from '../constants';
 
@@ -21,12 +22,9 @@ export class SubdomainResolver implements TenantResolver {
     this.position = config.position ?? DEFAULT_SUBDOMAIN_POSITION;
   }
 
-  resolve(request: Request): string | null {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const req = request as any;
-
+  resolve(request: TenantRequest): string | null {
     // Use hostname (no port) if available, otherwise parse host header
-    let hostname: string = req.hostname ?? req.host ?? '';
+    let hostname: string = request.hostname ?? request.host ?? '';
 
     // Strip port if present (e.g., from host header)
     if (hostname.includes(':')) {
