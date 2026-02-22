@@ -33,9 +33,21 @@ describe('SubdomainResolver', () => {
     expect(resolver.resolve(req)).toBeNull();
   });
 
-  it('should return null for IP addresses', () => {
+  it('should return null for IPv4 addresses', () => {
     const resolver = new SubdomainResolver({ type: 'subdomain' });
     const req = mockRequest('192.168.1.1');
+    expect(resolver.resolve(req)).toBeNull();
+  });
+
+  it('should return null for IPv6 loopback address (::1)', () => {
+    const resolver = new SubdomainResolver({ type: 'subdomain' });
+    const req = mockRequest('::1');
+    expect(resolver.resolve(req)).toBeNull();
+  });
+
+  it('should return null for IPv6 full address', () => {
+    const resolver = new SubdomainResolver({ type: 'subdomain' });
+    const req = mockRequest('2001:0db8:85a3:0000:0000:8a2e:0370:7334');
     expect(resolver.resolve(req)).toBeNull();
   });
 

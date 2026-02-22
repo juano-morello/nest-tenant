@@ -66,6 +66,34 @@ describe('ResolverFactory', () => {
     ).toThrow(/forRootAsync/);
   });
 
+  it('should detect a minified/transpiled class with resolve on prototype', () => {
+    // Simulate a transpiled class: a plain function with `resolve` on its prototype
+    function MinifiedResolver() {}
+    MinifiedResolver.prototype.resolve = function (_request: Request) {
+      return 'minified-tenant';
+    };
+
+    const mockInstance = { resolve: () => 'from-di' };
+    const mockModuleRef = {
+      get: jest.fn().mockReturnValue(mockInstance),
+    } as any;
+
+    const resolver = ResolverFactory.create(
+      { type: 'custom', resolver: MinifiedResolver as any },
+      mockModuleRef,
+    );
+
+    // Should be treated as a class (resolved via ModuleRef), not a function
+    expect(resolver).toBe(mockInstance);
+    expect(mockModuleRef.get).toHaveBeenCalledWith(MinifiedResolver, { strict: false });
+  });
+
+  it('should treat a plain function without resolve on prototype as a function resolver', () => {
+    const fn = (req: Request) => 'plain-fn-tenant';
+    const resolver = ResolverFactory.create({ type: 'custom', resolver: fn });
+    expect(resolver.resolve({} as Request)).toBe('plain-fn-tenant');
+  });
+
   it('should throw for unknown resolver type', () => {
     const badConfig = { type: 'unknown' } as any;
     expect(() => ResolverFactory.create(badConfig)).toThrow(/Unknown resolver type/);

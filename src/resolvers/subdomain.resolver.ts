@@ -1,3 +1,4 @@
+import { isIP } from 'net';
 import { TenantResolver } from '../interfaces/tenant-resolver.interface';
 import { SubdomainResolverConfig } from '../interfaces/tenant-module-options.interface';
 import { DEFAULT_SUBDOMAIN_POSITION } from '../constants';
@@ -36,8 +37,8 @@ export class SubdomainResolver implements TenantResolver {
     // Return null for localhost
     if (hostname === 'localhost') return null;
 
-    // Return null for IP addresses (simple check: starts with digit or contains only digits and dots)
-    if (/^[0-9.]+$/.test(hostname)) return null;
+    // Return null for IP addresses (IPv4 and IPv6)
+    if (isIP(hostname) !== 0) return null;
 
     const parts = hostname.split('.');
 

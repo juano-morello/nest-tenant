@@ -39,7 +39,7 @@ export class JwtResolver implements TenantResolver {
 
     try {
       if (this.jwtSecret) {
-        payload = jwt.verify(token, this.jwtSecret as string);
+        payload = jwt.verify(token, this.jwtSecret!);
       } else {
         payload = jwt.decode(token);
       }

@@ -73,14 +73,15 @@ export class ResolverFactory {
 }
 
 /**
- * Heuristic to distinguish a class constructor from a plain function.
- * Classes have a prototype with own properties beyond `constructor`,
- * or their toString() starts with 'class '.
+ * Heuristic to distinguish a class-based TenantResolver from a plain function.
+ * Checks if the function's prototype has a `resolve` method — this is
+ * minification-safe (unlike `fn.toString().startsWith('class ')`).
  */
 function isClass(fn: Function): boolean {
   return (
-    fn.toString().startsWith('class ') ||
-    Object.getOwnPropertyNames(fn.prototype ?? {}).length > 1
+    typeof fn === 'function' &&
+    fn.prototype != null &&
+    typeof fn.prototype.resolve === 'function'
   );
 }
 

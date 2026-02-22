@@ -78,5 +78,14 @@ describe('JwtResolver', () => {
     const req = mockRequest({ authorization: 'Bearer not-a-valid-jwt' });
     expect(resolver.resolve(req)).toBeNull();
   });
+
+  it('should verify token with Buffer secret (no cast needed)', () => {
+    const secretStr = 'buffer-secret';
+    const bufferSecret = Buffer.from(secretStr);
+    const resolver = new JwtResolver({ type: 'jwt', jwtSecret: bufferSecret });
+    const token = jwt.sign({ tenantId: 'buf-tenant' }, bufferSecret);
+    const req = mockRequest({ authorization: `Bearer ${token}` });
+    expect(resolver.resolve(req)).toBe('buf-tenant');
+  });
 });
 
