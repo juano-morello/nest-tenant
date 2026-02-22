@@ -156,6 +156,109 @@ describe('TenantGuard', () => {
     });
   });
 
+  describe('excludePaths RegExp patterns', () => {
+    beforeEach(() => {
+      mockStore.hasTenant.mockReturnValue(false);
+    });
+
+    it('should match RegExp pattern /^\\/health$/ against /health', () => {
+      const guard = createGuard({ guard: { excludePaths: [/^\/health$/] } });
+      const ctx = createMockContext({ url: '/health' });
+      expect(guard.canActivate(ctx)).toBe(true);
+    });
+
+    it('should NOT match RegExp pattern /^\\/health$/ against /healthcheck', () => {
+      const guard = createGuard({ guard: { excludePaths: [/^\/health$/] } });
+      const ctx = createMockContext({ url: '/healthcheck' });
+      expect(() => guard.canActivate(ctx)).toThrow(TenantNotFoundError);
+    });
+
+    it('should match RegExp pattern with version segment', () => {
+      const guard = createGuard({ guard: { excludePaths: [/^\/api\/v\d+\/docs/] } });
+      const ctx = createMockContext({ url: '/api/v2/docs' });
+      expect(guard.canActivate(ctx)).toBe(true);
+    });
+
+    it('should match RegExp pattern with version segment for nested path', () => {
+      const guard = createGuard({ guard: { excludePaths: [/^\/api\/v\d+\/docs/] } });
+      const ctx = createMockContext({ url: '/api/v10/docs/swagger' });
+      expect(guard.canActivate(ctx)).toBe(true);
+    });
+
+    it('should strip query string before testing RegExp', () => {
+      const guard = createGuard({ guard: { excludePaths: [/^\/health$/] } });
+      const ctx = createMockContext({ url: '/health?verbose=true' });
+      expect(guard.canActivate(ctx)).toBe(true);
+    });
+
+    it('should support mixed string and RegExp patterns', () => {
+      const guard = createGuard({
+        guard: { excludePaths: ['/exact', /^\/regex-path$/] },
+      });
+      expect(guard.canActivate(createMockContext({ url: '/exact' }))).toBe(true);
+      expect(guard.canActivate(createMockContext({ url: '/regex-path' }))).toBe(true);
+      expect(() => guard.canActivate(createMockContext({ url: '/other' }))).toThrow(TenantNotFoundError);
+    });
+
+    it('should support mixed string, wildcard, and RegExp patterns', () => {
+      const guard = createGuard({
+        guard: { excludePaths: ['/health', '/api/public/*', /^\/docs\/v\d+/] },
+      });
+      expect(guard.canActivate(createMockContext({ url: '/health' }))).toBe(true);
+      expect(guard.canActivate(createMockContext({ url: '/api/public/info' }))).toBe(true);
+      expect(guard.canActivate(createMockContext({ url: '/docs/v3/guide' }))).toBe(true);
+      expect(() => guard.canActivate(createMockContext({ url: '/private' }))).toThrow(TenantNotFoundError);
+    });
+  });
+
+  describe('configurable httpStatus', () => {
+    beforeEach(() => {
+      mockStore.hasTenant.mockReturnValue(false);
+    });
+
+    it('should throw TenantNotFoundError with default 403 status', () => {
+      const guard = createGuard();
+      const ctx = createMockContext();
+      try {
+        guard.canActivate(ctx);
+        fail('Expected TenantNotFoundError');
+      } catch (e) {
+        expect(e).toBeInstanceOf(TenantNotFoundError);
+        expect((e as TenantNotFoundError).getStatus()).toBe(403);
+      }
+    });
+
+    it('should throw TenantNotFoundError with custom httpStatus 401', () => {
+      const guard = createGuard({ guard: { httpStatus: 401 } });
+      const ctx = createMockContext();
+      try {
+        guard.canActivate(ctx);
+        fail('Expected TenantNotFoundError');
+      } catch (e) {
+        expect(e).toBeInstanceOf(TenantNotFoundError);
+        expect((e as TenantNotFoundError).getStatus()).toBe(401);
+      }
+    });
+
+    it('should throw TenantNotFoundError with custom httpStatus 404', () => {
+      const guard = createGuard({ guard: { httpStatus: 404 } });
+      const ctx = createMockContext();
+      try {
+        guard.canActivate(ctx);
+        fail('Expected TenantNotFoundError');
+      } catch (e) {
+        expect(e).toBeInstanceOf(TenantNotFoundError);
+        expect((e as TenantNotFoundError).getStatus()).toBe(404);
+      }
+    });
+
+    it('should throw Error for invalid httpStatus in guard config', () => {
+      const guard = createGuard({ guard: { httpStatus: 200 } });
+      const ctx = createMockContext();
+      expect(() => guard.canActivate(ctx)).toThrow(/Invalid HTTP status code 200/);
+    });
+  });
+
   it('should check class-level @PublicRoute() decorator', () => {
     // When getAllAndOverride is called with handler + class targets,
     // returning true means the class-level decorator was found

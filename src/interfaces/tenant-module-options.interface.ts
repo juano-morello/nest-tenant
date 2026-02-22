@@ -79,20 +79,32 @@ export interface TenantModuleOptions {
      * If the function throws, the error is wrapped in a `TenantSessionError`.
      */
     tenantIdValidator?: (tenantId: string) => boolean;
+    /**
+     * Maximum time in milliseconds to wait for active connections to drain
+     * during module shutdown (`onModuleDestroy`).
+     * Default: `5000`.
+     */
+    shutdownTimeoutMs?: number;
   };
 
   /** Tenant guard behavior. */
   guard?: {
     /** Whether to register TenantGuard as a global guard. Default: `true`. */
     enabled?: boolean;
-    /** URL paths that bypass the guard entirely (no decorator needed). */
-    excludePaths?: string[];
+    /** URL paths that bypass the guard entirely (no decorator needed). Supports exact strings, wildcard patterns, and RegExp. */
+    excludePaths?: Array<string | RegExp>;
     /**
      * What to do when no tenant is resolved on a non-public route.
      * - `'throw'` (default): throw `TenantNotFoundError` (HTTP 403).
      * - `'skip'`: allow the request through without tenant context.
      */
     onMissingTenant?: 'throw' | 'skip';
+    /**
+     * HTTP status code for `TenantNotFoundError` when the guard rejects a request.
+     * Must be a valid HTTP error status code (400–599).
+     * Default: `403` (Forbidden).
+     */
+    httpStatus?: number;
   };
 
   /** RLS bypass settings. */

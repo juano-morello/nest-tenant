@@ -66,15 +66,19 @@ export class TenantGuard implements CanActivate {
       return true;
     }
 
-    throw new TenantNotFoundError();
+    throw new TenantNotFoundError(undefined, this.options.guard?.httpStatus);
   }
 
   /**
    * Matches a request path against an exclude pattern.
-   * Supports exact strings and trailing wildcard `*` patterns.
+   * Supports exact strings, trailing wildcard `*` patterns, and RegExp.
    * Example: `/api/public/*` matches `/api/public/health` and `/api/public/docs/swagger`.
+   * Example: `/^\/health$/` matches only `/health`.
    */
-  private matchesExcludePath(path: string, pattern: string): boolean {
+  private matchesExcludePath(path: string, pattern: string | RegExp): boolean {
+    if (pattern instanceof RegExp) {
+      return pattern.test(path);
+    }
     if (pattern.endsWith('*')) {
       return path.startsWith(pattern.slice(0, -1));
     }
