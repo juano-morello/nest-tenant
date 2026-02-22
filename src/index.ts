@@ -47,3 +47,11 @@ export type {
   TenantSessionSetEvent,
 } from './events/tenant.events';
 
+// Resolvers
+export {
+  HeaderResolver,
+  JwtResolver,
+  SubdomainResolver,
+  ResolverFactory,
+} from './resolvers';
+

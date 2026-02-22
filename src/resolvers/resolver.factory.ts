@@ -1,0 +1,86 @@
+import { Type } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { TenantResolver } from '../interfaces/tenant-resolver.interface';
+import {
+  ResolverConfig,
+  TenantResolverFn,
+} from '../interfaces/tenant-module-options.interface';
+import { HeaderResolver } from './header.resolver';
+import { JwtResolver } from './jwt.resolver';
+import { SubdomainResolver } from './subdomain.resolver';
+
+/**
+ * Wraps a plain `TenantResolverFn` function into the `TenantResolver` interface.
+ */
+class FunctionResolverAdapter implements TenantResolver {
+  constructor(private readonly fn: TenantResolverFn) {}
+
+  resolve(request: Request): string | null | Promise<string | null> {
+    return this.fn(request);
+  }
+}
+
+/**
+ * Creates concrete `TenantResolver` instances from a `ResolverConfig` union.
+ *
+ * - `'header'`    → `HeaderResolver`
+ * - `'jwt'`       → `JwtResolver`
+ * - `'subdomain'` → `SubdomainResolver`
+ * - `'custom'` (function) → `FunctionResolverAdapter`
+ * - `'custom'` (class)    → resolved from NestJS DI via `ModuleRef`
+ */
+export class ResolverFactory {
+  static create(
+    config: ResolverConfig,
+    moduleRef?: ModuleRef,
+  ): TenantResolver {
+    switch (config.type) {
+      case 'header':
+        return new HeaderResolver(config);
+
+      case 'jwt':
+        return new JwtResolver(config);
+
+      case 'subdomain':
+        return new SubdomainResolver(config);
+
+      case 'custom': {
+        const { resolver } = config;
+
+        if (typeof resolver === 'function' && !isClass(resolver)) {
+          return new FunctionResolverAdapter(resolver as TenantResolverFn);
+        }
+
+        // Class-based custom resolver — requires ModuleRef for DI
+        if (!moduleRef) {
+          throw new Error(
+            'Class-based custom resolvers require ModuleRef. ' +
+              'Use TenantModule.forRootAsync() to enable dependency injection.',
+          );
+        }
+
+        return moduleRef.get(resolver as Type<TenantResolver>, { strict: false });
+      }
+
+      default: {
+        const exhaustiveCheck: never = config;
+        throw new Error(
+          `Unknown resolver type: ${(exhaustiveCheck as any).type}`,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Heuristic to distinguish a class constructor from a plain function.
+ * Classes have a prototype with own properties beyond `constructor`,
+ * or their toString() starts with 'class '.
+ */
+function isClass(fn: Function): boolean {
+  return (
+    fn.toString().startsWith('class ') ||
+    Object.getOwnPropertyNames(fn.prototype ?? {}).length > 1
+  );
+}
+
