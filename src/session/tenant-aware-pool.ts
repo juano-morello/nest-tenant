@@ -10,6 +10,7 @@ import {
 } from '../events/tenant.events';
 import { SessionManager } from './session-manager';
 import { TenantStore } from '../context/tenant-store';
+import { ConnectionTracker } from './connection-tracker';
 
 class TenantScopedConnectionImpl implements TenantScopedConnection {
   private released = false;
@@ -18,6 +19,7 @@ class TenantScopedConnectionImpl implements TenantScopedConnection {
   constructor(
     readonly client: PoolClient,
     readonly tenantId: string,
+    private readonly onRelease?: () => void,
   ) {}
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -39,6 +41,7 @@ class TenantScopedConnectionImpl implements TenantScopedConnection {
       await this.client.query('COMMIT');
     } finally {
       this.client.release();
+      this.onRelease?.();
     }
   }
 
@@ -49,6 +52,7 @@ class TenantScopedConnectionImpl implements TenantScopedConnection {
       await this.client.query('ROLLBACK');
     } finally {
       this.client.release();
+      this.onRelease?.();
     }
   }
 
@@ -88,6 +92,7 @@ export class TenantAwarePool {
     private readonly sessionManager: SessionManager,
     private readonly store: TenantStore,
     private readonly eventEmitter: EventEmitter2,
+    private readonly connectionTracker: ConnectionTracker,
   ) {
     this.pool = options.database.pool;
   }
@@ -124,7 +129,10 @@ export class TenantAwarePool {
     };
     this.eventEmitter.emit(TENANT_SESSION_SET, event);
 
-    return new TenantScopedConnectionImpl(client, tenantId);
+    this.connectionTracker.increment();
+    return new TenantScopedConnectionImpl(client, tenantId, () => {
+      this.connectionTracker.decrement();
+    });
   }
 
   async withConnection<T>(

@@ -2,6 +2,7 @@ import { TenantAwarePool } from '../../../src/session/tenant-aware-pool';
 import { TenantNotFoundError } from '../../../src/errors/tenant-not-found.error';
 import { TENANT_SESSION_SET } from '../../../src/events/tenant.events';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
+import { ConnectionTracker } from '../../../src/session/connection-tracker';
 
 describe('TenantAwarePool', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -14,6 +15,7 @@ describe('TenantAwarePool', () => {
   let mockStore: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockEventEmitter: any;
+  let connectionTracker: ConnectionTracker;
   let options: TenantModuleOptions;
   let tenantAwarePool: TenantAwarePool;
 
@@ -38,6 +40,7 @@ describe('TenantAwarePool', () => {
     mockEventEmitter = {
       emit: jest.fn(),
     };
+    connectionTracker = new ConnectionTracker();
     options = {
       resolver: { type: 'header' },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -51,6 +54,7 @@ describe('TenantAwarePool', () => {
       mockStore as any,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       mockEventEmitter as any,
+      connectionTracker,
     );
   });
 
@@ -341,6 +345,61 @@ describe('TenantAwarePool', () => {
         (call: any[]) => call[0] === 'COMMIT',
       );
       expect(commitCalls).toHaveLength(0);
+    });
+  });
+
+  describe('connection tracking', () => {
+    it('should increment tracker on getConnection()', async () => {
+      expect(connectionTracker.activeCount).toBe(0);
+      await tenantAwarePool.getConnection();
+      expect(connectionTracker.activeCount).toBe(1);
+    });
+
+    it('should decrement tracker on release()', async () => {
+      const connection = await tenantAwarePool.getConnection();
+      expect(connectionTracker.activeCount).toBe(1);
+      await connection.release();
+      expect(connectionTracker.activeCount).toBe(0);
+    });
+
+    it('should decrement tracker on rollback()', async () => {
+      const connection = await tenantAwarePool.getConnection();
+      expect(connectionTracker.activeCount).toBe(1);
+      await connection.rollback();
+      expect(connectionTracker.activeCount).toBe(0);
+    });
+
+    it('should not double-decrement on idempotent release()', async () => {
+      const connection = await tenantAwarePool.getConnection();
+      await connection.release();
+      await connection.release(); // no-op
+      expect(connectionTracker.activeCount).toBe(0);
+    });
+
+    it('should track multiple connections independently', async () => {
+      const conn1 = await tenantAwarePool.getConnection();
+      const conn2 = await tenantAwarePool.getConnection();
+      expect(connectionTracker.activeCount).toBe(2);
+
+      await conn1.release();
+      expect(connectionTracker.activeCount).toBe(1);
+
+      await conn2.rollback();
+      expect(connectionTracker.activeCount).toBe(0);
+    });
+
+    it('should decrement tracker on withConnection() success', async () => {
+      await tenantAwarePool.withConnection(async () => 'result');
+      expect(connectionTracker.activeCount).toBe(0);
+    });
+
+    it('should decrement tracker on withConnection() error', async () => {
+      await expect(
+        tenantAwarePool.withConnection(async () => {
+          throw new Error('fail');
+        }),
+      ).rejects.toThrow('fail');
+      expect(connectionTracker.activeCount).toBe(0);
     });
   });
 });
