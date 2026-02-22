@@ -29,6 +29,11 @@ export class TenantGuard implements CanActivate {
   ) {}
 
   canActivate(context: ExecutionContext): boolean {
+    // 0. If guard is disabled, allow everything
+    if (this.options.guard?.enabled === false) {
+      return true;
+    }
+
     // 1. Check @PublicRoute() on handler or class
     const isPublic = this.reflector.getAllAndOverride<boolean>(
       PUBLIC_ROUTE_KEY,

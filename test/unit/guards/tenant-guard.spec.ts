@@ -49,6 +49,16 @@ describe('TenantGuard', () => {
     );
   };
 
+  it('should allow all requests when guard.enabled is false', () => {
+    mockStore.hasTenant.mockReturnValue(false);
+    const guard = createGuard({ guard: { enabled: false } });
+    const ctx = createMockContext();
+    expect(guard.canActivate(ctx)).toBe(true);
+    // Verify it short-circuits: reflector and store should NOT be called
+    expect(reflector.getAllAndOverride).not.toHaveBeenCalled();
+    expect(mockStore.hasTenant).not.toHaveBeenCalled();
+  });
+
   it('should allow request when tenant is present', () => {
     const guard = createGuard();
     const ctx = createMockContext();

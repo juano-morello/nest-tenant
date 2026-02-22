@@ -67,7 +67,6 @@ export class TenantModule implements NestModule, OnModuleInit {
       providers,
       exports: [
         TenantContext,
-        TenantStore,
         TENANT_MODULE_OPTIONS,
         TENANT_RESOLVER,
       ],
@@ -98,7 +97,6 @@ export class TenantModule implements NestModule, OnModuleInit {
       ],
       exports: [
         TenantContext,
-        TenantStore,
         TENANT_MODULE_OPTIONS,
         TENANT_RESOLVER,
       ],
