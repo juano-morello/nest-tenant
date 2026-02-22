@@ -1,7 +1,12 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  entry: [
+    'src/index.ts',
+    'src/adapters/typeorm/index.ts',
+    'src/adapters/prisma/index.ts',
+    'src/adapters/drizzle/index.ts',
+  ],
   format: ['cjs', 'esm'],
   dts: true,
   splitting: false,

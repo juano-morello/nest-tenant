@@ -10,6 +10,26 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
+    },
+    "./typeorm": {
+      "types": "./dist/adapters/typeorm/index.d.ts",
+      "import": "./dist/adapters/typeorm/index.mjs",
+      "require": "./dist/adapters/typeorm/index.js"
+    },
+    "./prisma": {
+      "types": "./dist/adapters/prisma/index.d.ts",
+      "import": "./dist/adapters/prisma/index.mjs",
+      "require": "./dist/adapters/prisma/index.js"
+    },
+    "./drizzle": {
+      "types": "./dist/adapters/drizzle/index.d.ts",
+      "import": "./dist/adapters/drizzle/index.mjs",
+      "require": "./dist/adapters/drizzle/index.js"
+    },
+    "./policy-builder": {
+      "types": "./dist/policy-builder/index.d.ts",
+      "import": "./dist/policy-builder/index.mjs",
+      "require": "./dist/policy-builder/index.js"
     }
   },
   "files": [

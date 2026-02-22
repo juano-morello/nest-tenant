@@ -73,3 +73,6 @@ export { TenantGuard } from './guards/tenant.guard';
 // Interceptors
 export { BypassRLSInterceptor } from './interceptors/bypass-rls.interceptor';
 
+// Adapters
+export type { TenantOrmAdapter } from './adapters';
+
