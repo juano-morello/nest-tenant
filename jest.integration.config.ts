@@ -5,5 +5,6 @@ export default {
   testMatch: ['**/*.spec.ts'],
   testTimeout: 60_000,
   maxWorkers: 1,
+  setupFilesAfterEnv: ['<rootDir>/test/integration/test-utils/global-setup.ts'],
 };
 
