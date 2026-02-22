@@ -20,10 +20,16 @@ export type {
   TenantScopedConnection,
 } from './interfaces';
 
+// Strategies
+export type { TenantIsolationStrategy } from './strategies';
+export { RlsStrategy, SchemaStrategy, HybridStrategy } from './strategies';
+export type { SchemaStrategyOptions } from './strategies';
+
 // Constants
 export {
   TENANT_MODULE_OPTIONS,
   TENANT_RESOLVER,
+  TENANT_ISOLATION_STRATEGY,
   PUBLIC_ROUTE_KEY,
   BYPASS_RLS_KEY,
   DEFAULT_HEADER_NAME,
@@ -75,4 +81,8 @@ export { BypassRLSInterceptor } from './interceptors/bypass-rls.interceptor';
 
 // Adapters
 export type { TenantOrmAdapter } from './adapters';
+
+// PolicyBuilder
+export { PolicyBuilder } from './policy-builder';
+export type { PolicyDefinition } from './policy-builder';
 

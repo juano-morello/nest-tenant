@@ -6,6 +6,7 @@ export default defineConfig({
     'src/adapters/typeorm/index.ts',
     'src/adapters/prisma/index.ts',
     'src/adapters/drizzle/index.ts',
+    'src/policy-builder/index.ts',
   ],
   format: ['cjs', 'esm'],
   dts: true,
