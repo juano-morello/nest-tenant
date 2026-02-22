@@ -32,6 +32,8 @@ describe('TenantAwarePool', () => {
     };
     mockStore = {
       getId: jest.fn().mockReturnValue('tenant-abc'),
+      setActiveConnection: jest.fn(),
+      getActiveConnection: jest.fn().mockReturnValue(undefined),
     };
     mockEventEmitter = {
       emit: jest.fn(),
@@ -200,6 +202,146 @@ describe('TenantAwarePool', () => {
     await expect(connection.query('SELECT 1')).rejects.toThrow(
       'Cannot query a released TenantScopedConnection',
     );
+  });
+
+  describe('withConnection() active connection tracking', () => {
+    it('should set active connection in store during callback', async () => {
+      await tenantAwarePool.withConnection(async () => {
+        expect(mockStore.setActiveConnection).toHaveBeenCalledWith(
+          expect.objectContaining({ tenantId: 'tenant-abc' }),
+        );
+        return 'result';
+      });
+    });
+
+    it('should clear active connection after successful callback', async () => {
+      await tenantAwarePool.withConnection(async () => 'result');
+
+      // Last call should be clearing the connection
+      const calls = mockStore.setActiveConnection.mock.calls;
+      expect(calls[calls.length - 1][0]).toBeUndefined();
+    });
+
+    it('should clear active connection after callback error', async () => {
+      await expect(
+        tenantAwarePool.withConnection(async () => {
+          throw new Error('callback failed');
+        }),
+      ).rejects.toThrow('callback failed');
+
+      // Last call should be clearing the connection
+      const calls = mockStore.setActiveConnection.mock.calls;
+      expect(calls[calls.length - 1][0]).toBeUndefined();
+    });
+  });
+
+  describe('withTransaction()', () => {
+    it('should behave like withConnection() when no active connection (top-level)', async () => {
+      mockStore.getActiveConnection.mockReturnValue(undefined);
+
+      const result = await tenantAwarePool.withTransaction(
+        async () => 'tx-result',
+      );
+
+      expect(result).toBe('tx-result');
+      expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
+      const commitCalls = mockClient.query.mock.calls.filter(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (call: any[]) => call[0] === 'COMMIT',
+      );
+      expect(commitCalls).toHaveLength(1);
+      expect(mockClient.release).toHaveBeenCalledTimes(1);
+    });
+
+    it('should use SAVEPOINT when called inside withConnection() (nested)', async () => {
+      // Simulate an active connection already existing
+      const existingConnection = await tenantAwarePool.getConnection();
+      mockStore.getActiveConnection.mockReturnValue(existingConnection);
+
+      // Reset mock to track only savepoint queries
+      mockClient.query.mockClear();
+      mockClient.query.mockResolvedValue({});
+
+      const result = await tenantAwarePool.withTransaction(
+        async () => 'nested-result',
+      );
+
+      expect(result).toBe('nested-result');
+      expect(mockClient.query).toHaveBeenCalledWith('SAVEPOINT sp_1');
+      expect(mockClient.query).toHaveBeenCalledWith('RELEASE SAVEPOINT sp_1');
+      // Should NOT have called BEGIN or COMMIT for the nested transaction
+      const beginCalls = mockClient.query.mock.calls.filter(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (call: any[]) => call[0] === 'BEGIN',
+      );
+      const commitCalls = mockClient.query.mock.calls.filter(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (call: any[]) => call[0] === 'COMMIT',
+      );
+      expect(beginCalls).toHaveLength(0);
+      expect(commitCalls).toHaveLength(0);
+    });
+
+    it('should ROLLBACK TO SAVEPOINT on error in nested transaction', async () => {
+      const existingConnection = await tenantAwarePool.getConnection();
+      mockStore.getActiveConnection.mockReturnValue(existingConnection);
+
+      mockClient.query.mockClear();
+      mockClient.query.mockResolvedValue({});
+
+      await expect(
+        tenantAwarePool.withTransaction(async () => {
+          throw new Error('nested error');
+        }),
+      ).rejects.toThrow('nested error');
+
+      expect(mockClient.query).toHaveBeenCalledWith('SAVEPOINT sp_1');
+      expect(mockClient.query).toHaveBeenCalledWith(
+        'ROLLBACK TO SAVEPOINT sp_1',
+      );
+      // Should NOT have called RELEASE SAVEPOINT
+      const releaseCalls = mockClient.query.mock.calls.filter(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (call: any[]) =>
+          typeof call[0] === 'string' && call[0].startsWith('RELEASE'),
+      );
+      expect(releaseCalls).toHaveLength(0);
+    });
+
+    it('should support multiple nested savepoints with incrementing names', async () => {
+      const existingConnection = await tenantAwarePool.getConnection();
+      mockStore.getActiveConnection.mockReturnValue(existingConnection);
+
+      mockClient.query.mockClear();
+      mockClient.query.mockResolvedValue({});
+
+      // First nested transaction
+      await tenantAwarePool.withTransaction(async () => 'first');
+      // Second nested transaction
+      await tenantAwarePool.withTransaction(async () => 'second');
+
+      expect(mockClient.query).toHaveBeenCalledWith('SAVEPOINT sp_1');
+      expect(mockClient.query).toHaveBeenCalledWith('RELEASE SAVEPOINT sp_1');
+      expect(mockClient.query).toHaveBeenCalledWith('SAVEPOINT sp_2');
+      expect(mockClient.query).toHaveBeenCalledWith('RELEASE SAVEPOINT sp_2');
+    });
+
+    it('should ROLLBACK on error in top-level withTransaction()', async () => {
+      mockStore.getActiveConnection.mockReturnValue(undefined);
+
+      await expect(
+        tenantAwarePool.withTransaction(async () => {
+          throw new Error('top-level error');
+        }),
+      ).rejects.toThrow('top-level error');
+
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+      const commitCalls = mockClient.query.mock.calls.filter(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (call: any[]) => call[0] === 'COMMIT',
+      );
+      expect(commitCalls).toHaveLength(0);
+    });
   });
 });
 

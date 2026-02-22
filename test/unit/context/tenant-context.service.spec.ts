@@ -8,7 +8,7 @@ import { PoolClient } from 'pg';
 describe('TenantContext', () => {
   let context: TenantContext;
   let store: jest.Mocked<Pick<TenantStore, 'getId' | 'getIdOrNull' | 'hasTenant'>>;
-  let pool: jest.Mocked<Pick<TenantAwarePool, 'getConnection' | 'withConnection'>>;
+  let pool: jest.Mocked<Pick<TenantAwarePool, 'getConnection' | 'withConnection' | 'withTransaction'>>;
   let bypass: jest.Mocked<Pick<BypassService, 'getConnection' | 'withBypassConnection'>>;
 
   beforeEach(() => {
@@ -21,6 +21,7 @@ describe('TenantContext', () => {
     pool = {
       getConnection: jest.fn(),
       withConnection: jest.fn(),
+      withTransaction: jest.fn(),
     };
 
     bypass = {
@@ -113,15 +114,15 @@ describe('TenantContext', () => {
     expect(bypass.withBypassConnection).toHaveBeenCalledWith(callback);
   });
 
-  it('should delegate withTransaction() to TenantAwarePool.withConnection()', async () => {
+  it('should delegate withTransaction() to TenantAwarePool.withTransaction()', async () => {
     const callback = jest.fn().mockResolvedValue('tx-result');
-    pool.withConnection.mockResolvedValue('tx-result');
+    pool.withTransaction.mockResolvedValue('tx-result');
 
     const result = await context.withTransaction(callback);
 
     expect(result).toBe('tx-result');
-    expect(pool.withConnection).toHaveBeenCalledTimes(1);
-    expect(pool.withConnection).toHaveBeenCalledWith(callback);
+    expect(pool.withTransaction).toHaveBeenCalledTimes(1);
+    expect(pool.withTransaction).toHaveBeenCalledWith(callback);
   });
 });
 

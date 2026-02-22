@@ -13,6 +13,7 @@ import { TenantStore } from '../context/tenant-store';
 
 class TenantScopedConnectionImpl implements TenantScopedConnection {
   private released = false;
+  private _savepointCounter = 0;
 
   constructor(
     readonly client: PoolClient,
@@ -49,6 +50,31 @@ class TenantScopedConnectionImpl implements TenantScopedConnection {
     } finally {
       this.client.release();
     }
+  }
+
+  /**
+   * Create a new savepoint and return its name.
+   * Used internally by withTransaction() for nested transactions.
+   */
+  async createSavepoint(): Promise<string> {
+    this._savepointCounter++;
+    const name = `sp_${this._savepointCounter}`;
+    await this.client.query(`SAVEPOINT ${name}`);
+    return name;
+  }
+
+  /**
+   * Release (commit) a savepoint.
+   */
+  async releaseSavepoint(name: string): Promise<void> {
+    await this.client.query(`RELEASE SAVEPOINT ${name}`);
+  }
+
+  /**
+   * Rollback to a savepoint.
+   */
+  async rollbackToSavepoint(name: string): Promise<void> {
+    await this.client.query(`ROLLBACK TO SAVEPOINT ${name}`);
   }
 }
 
@@ -105,6 +131,7 @@ export class TenantAwarePool {
     callback: (connection: TenantScopedConnection) => Promise<T>,
   ): Promise<T> {
     const connection = await this.getConnection();
+    this.store.setActiveConnection(connection);
     try {
       const result = await callback(connection);
       await connection.release();
@@ -112,6 +139,43 @@ export class TenantAwarePool {
     } catch (error) {
       try {
         await connection.rollback();
+      } catch {
+        // Swallow rollback error — original error is more important
+      }
+      throw error;
+    } finally {
+      this.store.setActiveConnection(undefined);
+    }
+  }
+
+  /**
+   * Execute a callback within a transaction.
+   *
+   * - If called OUTSIDE withConnection(): behaves identically to withConnection()
+   *   (acquires a new connection, BEGIN/COMMIT/ROLLBACK).
+   * - If called INSIDE withConnection() (nested): uses SAVEPOINT/RELEASE SAVEPOINT/
+   *   ROLLBACK TO SAVEPOINT on the existing connection.
+   */
+  async withTransaction<T>(
+    callback: (connection: TenantScopedConnection) => Promise<T>,
+  ): Promise<T> {
+    const existingConnection = this.store.getActiveConnection();
+
+    if (!existingConnection) {
+      // Top-level: behave identically to withConnection()
+      return this.withConnection(callback);
+    }
+
+    // Nested: use SAVEPOINT on the existing connection
+    const impl = existingConnection as TenantScopedConnectionImpl;
+    const savepointName = await impl.createSavepoint();
+    try {
+      const result = await callback(existingConnection);
+      await impl.releaseSavepoint(savepointName);
+      return result;
+    } catch (error) {
+      try {
+        await impl.rollbackToSavepoint(savepointName);
       } catch {
         // Swallow rollback error — original error is more important
       }

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { Injectable } from '@nestjs/common';
 import { TenantNotFoundError } from '../errors/tenant-not-found.error';
+import { TenantScopedConnection } from '../interfaces/tenant-scoped-connection.interface';
 
 /**
  * Data held in AsyncLocalStorage for the lifetime of a single request.
@@ -17,6 +18,8 @@ export interface TenantStoreData {
   bypassMethod?: string;
   /** Controller class name that activated the bypass (set by BypassRLSInterceptor). */
   bypassClassName?: string;
+  /** Active connection for the current request scope (set by withConnection). */
+  activeConnection?: TenantScopedConnection;
 }
 
 /**
@@ -122,6 +125,27 @@ export class TenantStore {
   getBypassClassName(): string | undefined {
     const data = this.storage.getStore();
     return data?.bypassClassName;
+  }
+
+  /**
+   * Set the active connection for the current request scope.
+   * Called by withConnection() to enable nested savepoint detection.
+   */
+  setActiveConnection(connection: TenantScopedConnection | undefined): void {
+    const data = this.storage.getStore();
+    if (data) {
+      data.activeConnection = connection;
+    }
+  }
+
+  /**
+   * Get the active connection for the current request scope.
+   * Returns undefined if no connection is currently active.
+   * Used by withTransaction() to detect nesting.
+   */
+  getActiveConnection(): TenantScopedConnection | undefined {
+    const data = this.storage.getStore();
+    return data?.activeConnection;
   }
 }
 

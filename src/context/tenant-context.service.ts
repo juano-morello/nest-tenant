@@ -89,13 +89,17 @@ export class TenantContext {
   }
 
   /**
-   * Alias for withConnection() — the connection is already wrapped
-   * in a transaction (BEGIN/COMMIT/ROLLBACK).
+   * Execute a callback within a transaction.
+   *
+   * - If called OUTSIDE withConnection(): behaves identically to withConnection()
+   *   (acquires a new connection, BEGIN/COMMIT/ROLLBACK).
+   * - If called INSIDE withConnection() (nested): uses SAVEPOINT/RELEASE SAVEPOINT/
+   *   ROLLBACK TO SAVEPOINT on the existing connection instead of BEGIN/COMMIT/ROLLBACK.
    */
   async withTransaction<T>(
     callback: (connection: TenantScopedConnection) => Promise<T>,
   ): Promise<T> {
-    return this.pool.withConnection(callback);
+    return this.pool.withTransaction(callback);
   }
 }
 
