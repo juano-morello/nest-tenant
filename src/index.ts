@@ -1,3 +1,9 @@
+// Module
+export { TenantModule } from './tenant.module';
+
+// Context
+export { TenantContext } from './context/tenant-context.service';
+
 // Interfaces
 export type {
   TenantModuleOptions,
