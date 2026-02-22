@@ -2,6 +2,7 @@ import { ModuleMetadata, Type } from '@nestjs/common';
 import { Pool } from 'pg';
 import { TenantResolver } from './tenant-resolver.interface';
 import { TenantRequest } from './tenant-request.interface';
+import { TenantIsolationStrategy } from '../strategies/strategy.interface';
 
 // ─── Resolver Configs ─────────────────────────────────────────────
 
@@ -111,6 +112,37 @@ export interface TenantModuleOptions {
   bypass?: {
     /** Emit `tenant.bypass` event when `@BypassRLS()` is used. Default: `true`. */
     auditEnabled?: boolean;
+  };
+
+  /**
+   * Tenant data isolation strategy.
+   *
+   * - `'rls'` (default): Row-Level Security via `SET LOCAL set_config()`.
+   * - `'schema'`: Schema-per-Tenant via `SET search_path`.
+   * - A custom {@link TenantIsolationStrategy} instance.
+   *
+   * When omitted, defaults to `'rls'` for backward compatibility.
+   */
+  strategy?: 'rls' | 'schema' | TenantIsolationStrategy;
+
+  /** Schema-per-Tenant configuration. Only used when `strategy` is `'schema'`. */
+  schema?: {
+    /**
+     * Template for generating schema names from tenant IDs.
+     * Use `{{tenantId}}` as the placeholder.
+     * Default: `'tenant_{{tenantId}}'`
+     */
+    nameTemplate?: string;
+    /**
+     * If `true`, automatically create the schema when it does not exist.
+     * Default: `false`
+     */
+    autoCreate?: boolean;
+    /**
+     * Shared schema appended to the search path.
+     * Default: `'public'`
+     */
+    sharedSchema?: string;
   };
 
   /** Context propagation settings. */

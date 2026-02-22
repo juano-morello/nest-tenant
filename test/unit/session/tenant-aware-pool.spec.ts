@@ -4,20 +4,26 @@ import { TenantAwarePool } from '../../../src/session/tenant-aware-pool';
 import { TenantNotFoundError } from '../../../src/errors/tenant-not-found.error';
 import { TENANT_SESSION_SET } from '../../../src/events/tenant.events';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
+import { TenantIsolationStrategy } from '../../../src/strategies/strategy.interface';
 import { TenantStore } from '../../../src/context/tenant-store';
-import { SessionManager } from '../../../src/session/session-manager';
 import { ConnectionTracker } from '../../../src/session/connection-tracker';
 import {
   createMockPoolClient,
   createMockPool,
-  createMockSessionManager,
   createMockEventEmitter,
 } from '../../test-utils/mock-factories';
+
+function createMockStrategy(): jest.Mocked<TenantIsolationStrategy> {
+  return {
+    applyIsolation: jest.fn().mockResolvedValue(undefined),
+    name: 'rls',
+  };
+}
 
 describe('TenantAwarePool', () => {
   let mockClient: ReturnType<typeof createMockPoolClient>;
   let mockPool: ReturnType<typeof createMockPool>;
-  let mockSessionManager: ReturnType<typeof createMockSessionManager>;
+  let mockStrategy: jest.Mocked<TenantIsolationStrategy>;
   let mockStore: jest.Mocked<Pick<TenantStore, 'getId' | 'setActiveConnection' | 'getActiveConnection'>>;
   let mockEventEmitter: ReturnType<typeof createMockEventEmitter>;
   let connectionTracker: ConnectionTracker;
@@ -27,7 +33,7 @@ describe('TenantAwarePool', () => {
   beforeEach(() => {
     mockClient = createMockPoolClient();
     mockPool = createMockPool(mockClient);
-    mockSessionManager = createMockSessionManager();
+    mockStrategy = createMockStrategy();
     mockStore = {
       getId: jest.fn().mockReturnValue('tenant-abc'),
       setActiveConnection: jest.fn(),
@@ -41,26 +47,26 @@ describe('TenantAwarePool', () => {
     };
     tenantAwarePool = new TenantAwarePool(
       options,
-      mockSessionManager as unknown as SessionManager,
+      mockStrategy,
       mockStore as unknown as TenantStore,
       mockEventEmitter as unknown as EventEmitter2,
       connectionTracker,
     );
   });
 
-  it('should acquire connection with BEGIN and set_config', async () => {
+  it('should acquire connection with BEGIN and applyIsolation', async () => {
     await tenantAwarePool.getConnection();
 
     expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
-    expect(mockSessionManager.setTenant).toHaveBeenCalledWith(
+    expect(mockStrategy.applyIsolation).toHaveBeenCalledWith(
       mockClient,
       'tenant-abc',
     );
-    // Verify order: BEGIN before setTenant
+    // Verify order: BEGIN before applyIsolation
     const beginOrder = mockClient.query.mock.invocationCallOrder[0];
-    const setTenantOrder =
-      mockSessionManager.setTenant.mock.invocationCallOrder[0];
-    expect(beginOrder).toBeLessThan(setTenantOrder);
+    const applyOrder =
+      mockStrategy.applyIsolation.mock.invocationCallOrder[0];
+    expect(beginOrder).toBeLessThan(applyOrder);
   });
 
   it('should return TenantScopedConnection with correct tenantId', async () => {
@@ -77,13 +83,13 @@ describe('TenantAwarePool', () => {
     expect(mockClient.release).toHaveBeenCalled();
   });
 
-  it('should ROLLBACK and release on set_config failure', async () => {
-    mockSessionManager.setTenant.mockRejectedValueOnce(
-      new Error('set_config failed'),
+  it('should ROLLBACK and release on applyIsolation failure', async () => {
+    mockStrategy.applyIsolation.mockRejectedValueOnce(
+      new Error('isolation failed'),
     );
 
     await expect(tenantAwarePool.getConnection()).rejects.toThrow(
-      'set_config failed',
+      'isolation failed',
     );
     expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
     expect(mockClient.release).toHaveBeenCalled();

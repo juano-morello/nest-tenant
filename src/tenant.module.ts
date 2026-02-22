@@ -17,6 +17,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import {
   TENANT_MODULE_OPTIONS,
   TENANT_RESOLVER,
+  TENANT_ISOLATION_STRATEGY,
   DEFAULT_SESSION_VARIABLE,
 } from './constants';
 import {
@@ -24,6 +25,9 @@ import {
   TenantModuleAsyncOptions,
   TenantModuleOptionsFactory,
 } from './interfaces/tenant-module-options.interface';
+import { TenantIsolationStrategy } from './strategies/strategy.interface';
+import { RlsStrategy } from './strategies/rls.strategy';
+import { SchemaStrategy } from './strategies/schema.strategy';
 import { ResolverFactory } from './resolvers/resolver.factory';
 import { TenantStore } from './context/tenant-store';
 import { TenantContextMiddleware } from './context/tenant-context.middleware';
@@ -46,12 +50,41 @@ export class TenantModule implements NestModule, OnModuleInit, OnModuleDestroy {
     private readonly connectionTracker: ConnectionTracker,
   ) {}
 
+  /**
+   * Create the appropriate TenantIsolationStrategy based on module options.
+   */
+  private static createStrategy(
+    opts: TenantModuleOptions,
+    sessionManager: SessionManager,
+  ): TenantIsolationStrategy {
+    const { strategy } = opts;
+
+    // Custom strategy instance — use directly
+    if (strategy && typeof strategy === 'object') {
+      return strategy;
+    }
+
+    // Schema strategy
+    if (strategy === 'schema') {
+      return new SchemaStrategy(opts.schema);
+    }
+
+    // Default: RLS strategy (backward compatible)
+    return new RlsStrategy(sessionManager);
+  }
+
   static forRoot(options: TenantModuleOptions): DynamicModule {
     const providers: Provider[] = [
       { provide: TENANT_MODULE_OPTIONS, useValue: options },
       {
         provide: TENANT_RESOLVER,
         useFactory: () => ResolverFactory.create(options.resolver),
+      },
+      {
+        provide: TENANT_ISOLATION_STRATEGY,
+        useFactory: (sessionManager: SessionManager) =>
+          TenantModule.createStrategy(options, sessionManager),
+        inject: [SessionManager],
       },
       TenantStore,
       SessionManager,
@@ -91,6 +124,12 @@ export class TenantModule implements NestModule, OnModuleInit, OnModuleDestroy {
           useFactory: (opts: TenantModuleOptions) =>
             ResolverFactory.create(opts.resolver),
           inject: [TENANT_MODULE_OPTIONS],
+        },
+        {
+          provide: TENANT_ISOLATION_STRATEGY,
+          useFactory: (opts: TenantModuleOptions, sessionManager: SessionManager) =>
+            TenantModule.createStrategy(opts, sessionManager),
+          inject: [TENANT_MODULE_OPTIONS, SessionManager],
         },
         TenantStore,
         SessionManager,
@@ -161,30 +200,37 @@ export class TenantModule implements NestModule, OnModuleInit, OnModuleDestroy {
       );
     }
 
-    const sessionVariable =
-      this.options.database.sessionVariable ?? DEFAULT_SESSION_VARIABLE;
-    const pool = this.options.database.pool;
-    const client = await pool.connect();
+    // Session variable startup check is only relevant for RLS strategy.
+    // Schema strategy does not use set_config().
+    const strategy = this.options.strategy;
+    const isSchemaOnly = strategy === 'schema';
 
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT set_config($1, $2, true)', [
-        sessionVariable,
-        '__tenant_module_startup_check__',
-      ]);
-      await client.query('ROLLBACK');
-      this.logger.log(
-        `Startup check passed: session variable '${sessionVariable}' is writable`,
-      );
-    } catch (error: unknown) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw new Error(
-        `TenantModule startup check failed. Cannot set session variable '${sessionVariable}'. ` +
-          `Run: ALTER DATABASE <your_db> SET ${sessionVariable} = ''\n` +
-          `Original error: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    } finally {
-      client.release();
+    if (!isSchemaOnly) {
+      const sessionVariable =
+        this.options.database.sessionVariable ?? DEFAULT_SESSION_VARIABLE;
+      const pool = this.options.database.pool;
+      const client = await pool.connect();
+
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT set_config($1, $2, true)', [
+          sessionVariable,
+          '__tenant_module_startup_check__',
+        ]);
+        await client.query('ROLLBACK');
+        this.logger.log(
+          `Startup check passed: session variable '${sessionVariable}' is writable`,
+        );
+      } catch (error: unknown) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw new Error(
+          `TenantModule startup check failed. Cannot set session variable '${sessionVariable}'. ` +
+            `Run: ALTER DATABASE <your_db> SET ${sessionVariable} = ''\n` +
+            `Original error: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      } finally {
+        client.release();
+      }
     }
   }
 

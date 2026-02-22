@@ -22,3 +22,6 @@ export const DEFAULT_SESSION_VARIABLE = 'app.current_tenant';
 /** Default subdomain position (leftmost). */
 export const DEFAULT_SUBDOMAIN_POSITION = 0;
 
+/** Provider token for the TenantIsolationStrategy instance. */
+export const TENANT_ISOLATION_STRATEGY = Symbol('TENANT_ISOLATION_STRATEGY');
+

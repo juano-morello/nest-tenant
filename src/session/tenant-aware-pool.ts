@@ -1,14 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { TENANT_MODULE_OPTIONS } from '../constants';
+import { TENANT_MODULE_OPTIONS, TENANT_ISOLATION_STRATEGY } from '../constants';
 import { TenantModuleOptions } from '../interfaces/tenant-module-options.interface';
 import { TenantScopedConnection } from '../interfaces/tenant-scoped-connection.interface';
 import {
   TENANT_SESSION_SET,
   TenantSessionSetEvent,
 } from '../events/tenant.events';
-import { SessionManager } from './session-manager';
+import { TenantIsolationStrategy } from '../strategies/strategy.interface';
 import { TenantStore } from '../context/tenant-store';
 import { ConnectionTracker } from './connection-tracker';
 
@@ -89,7 +89,8 @@ export class TenantAwarePool {
   constructor(
     @Inject(TENANT_MODULE_OPTIONS)
     private readonly options: TenantModuleOptions,
-    private readonly sessionManager: SessionManager,
+    @Inject(TENANT_ISOLATION_STRATEGY)
+    private readonly strategy: TenantIsolationStrategy,
     private readonly store: TenantStore,
     private readonly eventEmitter: EventEmitter2,
     private readonly connectionTracker: ConnectionTracker,
@@ -110,7 +111,7 @@ export class TenantAwarePool {
     }
 
     try {
-      await this.sessionManager.setTenant(client, tenantId);
+      await this.strategy.applyIsolation(client, tenantId);
     } catch (error) {
       try {
         await client.query('ROLLBACK');
@@ -124,7 +125,8 @@ export class TenantAwarePool {
       tenantId,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       connectionId: (client as any).processID ?? 0,
-      sessionVariable: this.sessionManager.sessionVariable,
+      sessionVariable:
+        this.options.database.sessionVariable ?? 'app.current_tenant',
       timestamp: new Date(),
     };
     this.eventEmitter.emit(TENANT_SESSION_SET, event);
