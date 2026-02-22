@@ -109,17 +109,20 @@ describe('TenantAwarePool', () => {
     );
   });
 
-  it('withConnection() should COMMIT on success', async () => {
+  it('withConnection() should COMMIT exactly once on success', async () => {
     const result = await tenantAwarePool.withConnection(
       async () => 'result',
     );
 
     expect(result).toBe('result');
-    expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
-    expect(mockClient.release).toHaveBeenCalled();
+    const commitCalls = mockClient.query.mock.calls.filter(
+      (call: any[]) => call[0] === 'COMMIT',
+    );
+    expect(commitCalls).toHaveLength(1);
+    expect(mockClient.release).toHaveBeenCalledTimes(1);
   });
 
-  it('withConnection() should ROLLBACK on callback error', async () => {
+  it('withConnection() should ROLLBACK on callback error (not COMMIT)', async () => {
     await expect(
       tenantAwarePool.withConnection(async () => {
         throw new Error('callback failed');
@@ -127,7 +130,11 @@ describe('TenantAwarePool', () => {
     ).rejects.toThrow('callback failed');
 
     expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
-    expect(mockClient.release).toHaveBeenCalled();
+    const commitCalls = mockClient.query.mock.calls.filter(
+      (call: any[]) => call[0] === 'COMMIT',
+    );
+    expect(commitCalls).toHaveLength(0);
+    expect(mockClient.release).toHaveBeenCalledTimes(1);
   });
 
   it('release() should be idempotent', async () => {
@@ -146,6 +153,36 @@ describe('TenantAwarePool', () => {
   it('query() after release() should throw', async () => {
     const connection = await tenantAwarePool.getConnection();
     await connection.release();
+
+    await expect(connection.query('SELECT 1')).rejects.toThrow(
+      'Cannot query a released TenantScopedConnection',
+    );
+  });
+
+  it('rollback() should ROLLBACK and release the connection', async () => {
+    const connection = await tenantAwarePool.getConnection();
+    await connection.rollback();
+
+    expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(mockClient.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('rollback() should be idempotent', async () => {
+    const connection = await tenantAwarePool.getConnection();
+
+    await connection.rollback();
+    await connection.rollback(); // Second call should be no-op
+
+    const rollbackCalls = mockClient.query.mock.calls.filter(
+      (call: any[]) => call[0] === 'ROLLBACK',
+    );
+    expect(rollbackCalls).toHaveLength(1);
+    expect(mockClient.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('query() after rollback() should throw', async () => {
+    const connection = await tenantAwarePool.getConnection();
+    await connection.rollback();
 
     await expect(connection.query('SELECT 1')).rejects.toThrow(
       'Cannot query a released TenantScopedConnection',

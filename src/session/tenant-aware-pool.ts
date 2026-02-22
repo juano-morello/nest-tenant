@@ -38,6 +38,16 @@ class TenantScopedConnectionImpl implements TenantScopedConnection {
       this.client.release();
     }
   }
+
+  async rollback(): Promise<void> {
+    if (this.released) return;
+    this.released = true;
+    try {
+      await this.client.query('ROLLBACK');
+    } finally {
+      this.client.release();
+    }
+  }
 }
 
 @Injectable()
@@ -94,17 +104,15 @@ export class TenantAwarePool {
     const connection = await this.getConnection();
     try {
       const result = await callback(connection);
-      await connection.client.query('COMMIT');
+      await connection.release();
       return result;
     } catch (error) {
       try {
-        await connection.client.query('ROLLBACK');
+        await connection.rollback();
       } catch {
-        // Swallow ROLLBACK error — original error is more important
+        // Swallow rollback error — original error is more important
       }
       throw error;
-    } finally {
-      connection.client.release();
     }
   }
 }

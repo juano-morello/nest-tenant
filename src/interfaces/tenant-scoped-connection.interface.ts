@@ -30,6 +30,16 @@ export interface TenantScopedConnection {
    */
   release(): Promise<void>;
 
+  /**
+   * Rollback the transaction and release the connection back to the pool.
+   * Use this when an error occurs and you want to discard all changes
+   * made during the transaction.
+   *
+   * Calling `rollback()` more than once is a no-op.
+   * Calling `rollback()` after `release()` is also a no-op.
+   */
+  rollback(): Promise<void>;
+
   /** The underlying `pg.PoolClient`. For advanced use only. */
   readonly client: PoolClient;
 
