@@ -1,9 +1,12 @@
+import { ModuleRef } from '@nestjs/core';
 import { ResolverFactory } from '../../../src/resolvers/resolver.factory';
 import { HeaderResolver } from '../../../src/resolvers/header.resolver';
 import { JwtResolver } from '../../../src/resolvers/jwt.resolver';
 import { SubdomainResolver } from '../../../src/resolvers/subdomain.resolver';
 import { TenantResolver } from '../../../src/interfaces/tenant-resolver.interface';
 import { TenantRequest } from '../../../src/interfaces/tenant-request.interface';
+import { ResolverConfig, CustomResolverConfig } from '../../../src/interfaces/tenant-module-options.interface';
+import { createMockModuleRef } from '../../test-utils/mock-factories';
 
 describe('ResolverFactory', () => {
   it('should create HeaderResolver for type "header"', () => {
@@ -39,14 +42,12 @@ describe('ResolverFactory', () => {
     }
 
     const mockInstance = new MyResolver();
-    const mockModuleRef = {
-      get: jest.fn().mockReturnValue(mockInstance),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any;
+    const mockModuleRef = createMockModuleRef();
+    mockModuleRef.get.mockReturnValue(mockInstance);
 
     const resolver = ResolverFactory.create(
       { type: 'custom', resolver: MyResolver },
-      mockModuleRef,
+      mockModuleRef as unknown as ModuleRef,
     );
 
     expect(resolver).toBe(mockInstance);
@@ -76,15 +77,12 @@ describe('ResolverFactory', () => {
     };
 
     const mockInstance = { resolve: () => 'from-di' };
-    const mockModuleRef = {
-      get: jest.fn().mockReturnValue(mockInstance),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any;
+    const mockModuleRef = createMockModuleRef();
+    mockModuleRef.get.mockReturnValue(mockInstance);
 
     const resolver = ResolverFactory.create(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      { type: 'custom', resolver: MinifiedResolver as any },
-      mockModuleRef,
+      { type: 'custom', resolver: MinifiedResolver as unknown as CustomResolverConfig['resolver'] },
+      mockModuleRef as unknown as ModuleRef,
     );
 
     // Should be treated as a class (resolved via ModuleRef), not a function
@@ -99,8 +97,7 @@ describe('ResolverFactory', () => {
   });
 
   it('should throw for unknown resolver type', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const badConfig = { type: 'unknown' } as any;
+    const badConfig = { type: 'unknown' } as unknown as ResolverConfig;
     expect(() => ResolverFactory.create(badConfig)).toThrow(/Unknown resolver type/);
   });
 });

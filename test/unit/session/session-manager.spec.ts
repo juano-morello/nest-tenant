@@ -1,3 +1,4 @@
+import { Pool, PoolClient } from 'pg';
 import { SessionManager } from '../../../src/session/session-manager';
 import { TenantSessionError } from '../../../src/errors/tenant-session.error';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
@@ -9,8 +10,7 @@ describe('SessionManager', () => {
   ): TenantModuleOptions => ({
     resolver: { type: 'header' },
     database: {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      pool: {} as any,
+      pool: {} as unknown as Pool,
       sessionVariable,
       ...overrides,
     },
@@ -25,8 +25,7 @@ describe('SessionManager', () => {
     const manager = new SessionManager(createOptions());
     const client = createMockClient();
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await manager.setTenant(client as any, 'tenant-abc');
+    await manager.setTenant(client as unknown as PoolClient, 'tenant-abc');
 
     expect(client.query).toHaveBeenCalledWith(
       'SELECT set_config($1, $2, true)',
@@ -38,8 +37,7 @@ describe('SessionManager', () => {
     const manager = new SessionManager(createOptions('myapp.tenant'));
     const client = createMockClient();
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await manager.setTenant(client as any, 'tenant-abc');
+    await manager.setTenant(client as unknown as PoolClient, 'tenant-abc');
 
     expect(client.query).toHaveBeenCalledWith(
       'SELECT set_config($1, $2, true)',
@@ -53,8 +51,7 @@ describe('SessionManager', () => {
     client.query.mockRejectedValue(new Error('connection lost'));
 
     await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      manager.setTenant(client as any, 'tenant-abc'),
+      manager.setTenant(client as unknown as PoolClient, 'tenant-abc'),
     ).rejects.toThrow(TenantSessionError);
   });
 
@@ -63,8 +60,7 @@ describe('SessionManager', () => {
     const client = createMockClient();
 
     await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      manager.setTenant(client as any, ''),
+      manager.setTenant(client as unknown as PoolClient, ''),
     ).rejects.toThrow(TenantSessionError);
   });
 
@@ -73,8 +69,7 @@ describe('SessionManager', () => {
     const client = createMockClient();
 
     await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      manager.setTenant(client as any, '   '),
+      manager.setTenant(client as unknown as PoolClient, '   '),
     ).rejects.toThrow(TenantSessionError);
   });
 
@@ -110,8 +105,7 @@ describe('SessionManager', () => {
     const longId = 'a'.repeat(257);
 
     await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      manager.setTenant(client as any, longId),
+      manager.setTenant(client as unknown as PoolClient, longId),
     ).rejects.toThrow(TenantSessionError);
   });
 
@@ -120,8 +114,7 @@ describe('SessionManager', () => {
     const client = createMockClient();
     const exactId = 'a'.repeat(256);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await manager.setTenant(client as any, exactId);
+    await manager.setTenant(client as unknown as PoolClient, exactId);
     expect(client.query).toHaveBeenCalled();
   });
 
@@ -132,8 +125,7 @@ describe('SessionManager', () => {
     const client = createMockClient();
 
     await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      manager.setTenant(client as any, 'a'.repeat(11)),
+      manager.setTenant(client as unknown as PoolClient, 'a'.repeat(11)),
     ).rejects.toThrow(TenantSessionError);
   });
 
@@ -143,8 +135,7 @@ describe('SessionManager', () => {
     );
     const client = createMockClient();
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await manager.setTenant(client as any, 'a'.repeat(10));
+    await manager.setTenant(client as unknown as PoolClient, 'a'.repeat(10));
     expect(client.query).toHaveBeenCalled();
   });
 
@@ -169,8 +160,7 @@ describe('SessionManager', () => {
     const client = createMockClient();
 
     await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      manager.setTenant(client as any, 'tenant-abc'),
+      manager.setTenant(client as unknown as PoolClient, 'tenant-abc'),
     ).rejects.toThrow(TenantSessionError);
   });
 
@@ -180,8 +170,7 @@ describe('SessionManager', () => {
     );
     const client = createMockClient();
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await manager.setTenant(client as any, 'tenant-abc');
+    await manager.setTenant(client as unknown as PoolClient, 'tenant-abc');
     expect(client.query).toHaveBeenCalled();
   });
 
@@ -196,13 +185,11 @@ describe('SessionManager', () => {
     const client = createMockClient();
 
     await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      manager.setTenant(client as any, 'tenant-abc'),
+      manager.setTenant(client as unknown as PoolClient, 'tenant-abc'),
     ).rejects.toThrow(TenantSessionError);
 
     await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      manager.setTenant(client as any, 'tenant-abc'),
+      manager.setTenant(client as unknown as PoolClient, 'tenant-abc'),
     ).rejects.toThrow(/validator boom/);
   });
 
@@ -213,8 +200,7 @@ describe('SessionManager', () => {
     );
     const client = createMockClient();
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await manager.setTenant(client as any, 'tenant-xyz');
+    await manager.setTenant(client as unknown as PoolClient, 'tenant-xyz');
     expect(validator).toHaveBeenCalledWith('tenant-xyz');
   });
 
@@ -229,8 +215,7 @@ describe('SessionManager', () => {
     const client = createMockClient();
 
     await expect(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      manager.setTenant(client as any, 'too-long-id'),
+      manager.setTenant(client as unknown as PoolClient, 'too-long-id'),
     ).rejects.toThrow(TenantSessionError);
 
     // Validator should NOT have been called since length check fails first

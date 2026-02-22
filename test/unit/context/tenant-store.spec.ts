@@ -1,5 +1,6 @@
 import { TenantStore, TenantStoreData } from '../../../src/context/tenant-store';
 import { TenantNotFoundError } from '../../../src/errors/tenant-not-found.error';
+import { TenantScopedConnection } from '../../../src/interfaces/tenant-scoped-connection.interface';
 
 describe('TenantStore', () => {
   let store: TenantStore;
@@ -101,8 +102,7 @@ describe('TenantStore', () => {
 
     it('should store and retrieve active connection', () => {
       const data: TenantStoreData = { tenantId: 'tenant-abc', bypassRLS: false, requestId: 'req-1' };
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const mockConnection = { tenantId: 'tenant-abc' } as any;
+      const mockConnection = { tenantId: 'tenant-abc' } as unknown as TenantScopedConnection;
 
       store.run(data, () => {
         store.setActiveConnection(mockConnection);
@@ -112,8 +112,7 @@ describe('TenantStore', () => {
 
     it('should clear active connection when set to undefined', () => {
       const data: TenantStoreData = { tenantId: 'tenant-abc', bypassRLS: false, requestId: 'req-1' };
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const mockConnection = { tenantId: 'tenant-abc' } as any;
+      const mockConnection = { tenantId: 'tenant-abc' } as unknown as TenantScopedConnection;
 
       store.run(data, () => {
         store.setActiveConnection(mockConnection);
@@ -128,18 +127,14 @@ describe('TenantStore', () => {
     });
 
     it('should not throw when setActiveConnection is called without context', () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const mockConnection = { tenantId: 'tenant-abc' } as any;
+      const mockConnection = { tenantId: 'tenant-abc' } as unknown as TenantScopedConnection;
       expect(() => store.setActiveConnection(mockConnection)).not.toThrow();
     });
 
     it('should isolate active connection between concurrent runs', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const connA = { tenantId: 'tenant-A' } as any;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const connB = { tenantId: 'tenant-B' } as any;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const results: any[] = [];
+      const connA = { tenantId: 'tenant-A' } as unknown as TenantScopedConnection;
+      const connB = { tenantId: 'tenant-B' } as unknown as TenantScopedConnection;
+      const results: (TenantScopedConnection | undefined)[] = [];
 
       await Promise.all([
         new Promise<void>((resolve) => {

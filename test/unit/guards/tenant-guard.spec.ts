@@ -1,15 +1,19 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Pool } from 'pg';
 import { TenantGuard } from '../../../src/guards/tenant.guard';
+import { TenantStore } from '../../../src/context/tenant-store';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
 import { TenantNotFoundError } from '../../../src/errors/tenant-not-found.error';
+import {
+  createMockPool,
+  createMockReflector,
+} from '../../test-utils/mock-factories';
 
 function createMockContext(overrides: {
   url?: string;
-  // eslint-disable-next-line @typescript-eslint/ban-types
-  handler?: Function;
-  // eslint-disable-next-line @typescript-eslint/ban-types
-  classRef?: Function;
+  handler?: (...args: unknown[]) => unknown;
+  classRef?: (...args: unknown[]) => unknown;
 } = {}): ExecutionContext {
   const handler = overrides.handler ?? (() => {});
   const classRef = overrides.classRef ?? class TestController {};
@@ -26,30 +30,26 @@ function createMockContext(overrides: {
 }
 
 describe('TenantGuard', () => {
-  let reflector: Partial<Reflector>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockStore: any;
+  let reflector: ReturnType<typeof createMockReflector>;
+  let mockStore: jest.Mocked<Pick<TenantStore, 'hasTenant'>>;
   let defaultOptions: TenantModuleOptions;
 
   beforeEach(() => {
-    reflector = {
-      getAllAndOverride: jest.fn().mockReturnValue(false),
-    };
+    reflector = createMockReflector();
     mockStore = {
       hasTenant: jest.fn().mockReturnValue(true),
     };
     defaultOptions = {
       resolver: { type: 'header' },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      database: { pool: {} as any },
+      database: { pool: createMockPool() as unknown as Pool },
     };
   });
 
   const createGuard = (options?: Partial<TenantModuleOptions>): TenantGuard => {
     return new TenantGuard(
-      reflector as Reflector,
+      reflector as unknown as Reflector,
       { ...defaultOptions, ...options } as TenantModuleOptions,
-      mockStore,
+      mockStore as unknown as TenantStore,
     );
   };
 
@@ -257,7 +257,7 @@ describe('TenantGuard', () => {
     const guard = createGuard();
 
     class PublicController {}
-    const ctx = createMockContext({ classRef: PublicController });
+    const ctx = createMockContext({ classRef: PublicController as unknown as (...args: unknown[]) => unknown });
     expect(guard.canActivate(ctx)).toBe(true);
 
     // Verify reflector was called with both handler and class

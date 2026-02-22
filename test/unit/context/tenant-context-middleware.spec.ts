@@ -1,23 +1,26 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { TenantContextMiddleware } from '../../../src/context/tenant-context.middleware';
 import { TenantStore } from '../../../src/context/tenant-store';
-import { TenantResolver } from '../../../src/interfaces/tenant-resolver.interface';
 import { TENANT_RESOLVED, TENANT_ERROR } from '../../../src/events/tenant.events';
 import { Request, Response } from 'express';
+import {
+  createMockResolver,
+  createMockEventEmitter,
+} from '../../test-utils/mock-factories';
 
 describe('TenantContextMiddleware', () => {
   let middleware: TenantContextMiddleware;
   let store: TenantStore;
-  let resolver: jest.Mocked<TenantResolver>;
-  let emitter: { emit: jest.Mock };
+  let resolver: ReturnType<typeof createMockResolver>;
+  let emitter: ReturnType<typeof createMockEventEmitter>;
   let req: Partial<Request>;
   let res: Partial<Response>;
   let next: jest.Mock;
 
   beforeEach(() => {
     store = new TenantStore();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    resolver = { resolve: jest.fn() } as any;
-    emitter = { emit: jest.fn() };
+    resolver = createMockResolver();
+    emitter = createMockEventEmitter();
     req = { headers: {} };
     res = {};
     next = jest.fn();
@@ -25,8 +28,7 @@ describe('TenantContextMiddleware', () => {
     middleware = new TenantContextMiddleware(
       resolver,
       store,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      emitter as any,
+      emitter as unknown as EventEmitter2,
     );
   });
 

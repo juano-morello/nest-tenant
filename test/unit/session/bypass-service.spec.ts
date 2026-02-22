@@ -1,22 +1,20 @@
+import { Pool } from 'pg';
 import { BypassService } from '../../../src/session/bypass.service';
+import { TenantStore } from '../../../src/context/tenant-store';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
+import {
+  createMockPoolClient,
+  createMockPool,
+} from '../../test-utils/mock-factories';
 
 describe('BypassService', () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockClient: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockPool: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockStore: any;
+  let mockClient: ReturnType<typeof createMockPoolClient>;
+  let mockPool: ReturnType<typeof createMockPool>;
+  let mockStore: jest.Mocked<Pick<TenantStore, 'isBypassActive'>>;
 
   beforeEach(() => {
-    mockClient = {
-      query: jest.fn().mockResolvedValue({}),
-      release: jest.fn(),
-    };
-    mockPool = {
-      connect: jest.fn().mockResolvedValue(mockClient),
-    };
+    mockClient = createMockPoolClient();
+    mockPool = createMockPool(mockClient);
     mockStore = {
       isBypassActive: jest.fn().mockReturnValue(true),
     };
@@ -25,10 +23,9 @@ describe('BypassService', () => {
   const createService = (): BypassService => {
     const options: TenantModuleOptions = {
       resolver: { type: 'header' },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      database: { pool: mockPool as any },
+      database: { pool: mockPool as unknown as Pool },
     };
-    return new BypassService(options, mockStore);
+    return new BypassService(options, mockStore as unknown as TenantStore);
   };
 
   it('should return raw PoolClient when bypass is active', async () => {

@@ -1,6 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Pool } from 'pg';
 import { Logger } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, Reflector } from '@nestjs/core';
 
 // Mock transitive dependencies to avoid compilation errors from other agents' in-progress work
 jest.mock('../../src/resolvers/resolver.factory', () => ({ ResolverFactory: {} }));
@@ -17,6 +17,7 @@ jest.mock('@nestjs/event-emitter', () => ({ EventEmitterModule: { forRoot: () =>
 
 import { TenantModule } from '../../src/tenant.module';
 import { TenantModuleOptions } from '../../src/interfaces/tenant-module-options.interface';
+import { TenantStore } from '../../src/context/tenant-store';
 import { ConnectionTracker } from '../../src/session/connection-tracker';
 import { TenantGuard } from '../../src/guards/tenant.guard';
 
@@ -31,7 +32,7 @@ function createMockPool() {
 }
 
 function createModule(options: TenantModuleOptions, tracker?: ConnectionTracker): TenantModule {
-  return new (TenantModule as any)(options, tracker ?? new ConnectionTracker());
+  return new (TenantModule as unknown as new (options: TenantModuleOptions, tracker: ConnectionTracker) => TenantModule)(options, tracker ?? new ConnectionTracker());
 }
 
 describe('TenantModule', () => {
@@ -48,7 +49,7 @@ describe('TenantModule', () => {
 
   describe('onModuleInit — propagateToLogs warning', () => {
     it('should log a warning when propagateToLogs is true', async () => {
-      const pool = createMockPool() as any;
+      const pool = createMockPool() as unknown as Pool;
       const options: TenantModuleOptions = {
         resolver: { type: 'header' },
         database: { pool },
@@ -64,7 +65,7 @@ describe('TenantModule', () => {
     });
 
     it('should NOT log a warning when propagateToLogs is false', async () => {
-      const pool = createMockPool() as any;
+      const pool = createMockPool() as unknown as Pool;
       const options: TenantModuleOptions = {
         resolver: { type: 'header' },
         database: { pool },
@@ -80,7 +81,7 @@ describe('TenantModule', () => {
     });
 
     it('should NOT log a warning when context is undefined', async () => {
-      const pool = createMockPool() as any;
+      const pool = createMockPool() as unknown as Pool;
       const options: TenantModuleOptions = {
         resolver: { type: 'header' },
         database: { pool },
@@ -97,7 +98,7 @@ describe('TenantModule', () => {
 
   describe('forRoot — guard registration', () => {
     it('should NOT include APP_GUARD provider when guard.enabled is false', () => {
-      const pool = createMockPool() as any;
+      const pool = createMockPool() as unknown as Pool;
       const result = TenantModule.forRoot({
         resolver: { type: 'header' },
         database: { pool },
@@ -105,23 +106,23 @@ describe('TenantModule', () => {
       });
 
       const guardProvider = (result.providers ?? []).find(
-        (p: any) => p.provide === APP_GUARD,
+        (p) => (p as unknown as Record<string, unknown>).provide === APP_GUARD,
       );
       expect(guardProvider).toBeUndefined();
     });
 
     it('should include APP_GUARD provider when guard.enabled is undefined (default)', () => {
-      const pool = createMockPool() as any;
+      const pool = createMockPool() as unknown as Pool;
       const result = TenantModule.forRoot({
         resolver: { type: 'header' },
         database: { pool },
       });
 
       const guardProvider = (result.providers ?? []).find(
-        (p: any) => p.provide === APP_GUARD,
+        (p) => (p as unknown as Record<string, unknown>).provide === APP_GUARD,
       );
       expect(guardProvider).toBeDefined();
-      expect((guardProvider as any).useClass).toBe(TenantGuard);
+      expect((guardProvider as unknown as Record<string, unknown>).useClass).toBe(TenantGuard);
     });
   });
 
@@ -130,27 +131,27 @@ describe('TenantModule', () => {
       const result = TenantModule.forRootAsync({
         useFactory: () => ({
           resolver: { type: 'header' as const },
-          database: { pool: createMockPool() as any },
+          database: { pool: createMockPool() as unknown as Pool },
           guard: { enabled: false },
         }),
       });
 
       const guardProvider = (result.providers ?? []).find(
-        (p: any) => p.provide === APP_GUARD,
+        (p) => (p as unknown as Record<string, unknown>).provide === APP_GUARD,
       );
       expect(guardProvider).toBeDefined();
       // The provider should be a factory provider
-      expect((guardProvider as any).useFactory).toBeDefined();
+      expect((guardProvider as unknown as Record<string, unknown>).useFactory).toBeDefined();
 
       // Invoke the factory with guard.enabled: false options
       const disabledOptions: TenantModuleOptions = {
         resolver: { type: 'header' },
-        database: { pool: createMockPool() as any },
+        database: { pool: createMockPool() as unknown as Pool },
         guard: { enabled: false },
       };
-      const mockReflector = {} as any;
-      const mockStore = {} as any;
-      const guard = (guardProvider as any).useFactory(disabledOptions, mockReflector, mockStore);
+      const mockReflector = {} as unknown as Reflector;
+      const mockStore = {} as unknown as TenantStore;
+      const guard = ((guardProvider as unknown as Record<string, unknown>).useFactory as (...args: unknown[]) => unknown)(disabledOptions, mockReflector, mockStore) as { canActivate: () => boolean };
 
       // Should be a no-op guard (not a TenantGuard instance)
       expect(guard).not.toBeInstanceOf(TenantGuard);
@@ -161,24 +162,24 @@ describe('TenantModule', () => {
       const result = TenantModule.forRootAsync({
         useFactory: () => ({
           resolver: { type: 'header' as const },
-          database: { pool: createMockPool() as any },
+          database: { pool: createMockPool() as unknown as Pool },
         }),
       });
 
       const guardProvider = (result.providers ?? []).find(
-        (p: any) => p.provide === APP_GUARD,
+        (p) => (p as unknown as Record<string, unknown>).provide === APP_GUARD,
       );
       expect(guardProvider).toBeDefined();
-      expect((guardProvider as any).useFactory).toBeDefined();
+      expect((guardProvider as unknown as Record<string, unknown>).useFactory).toBeDefined();
 
       // Invoke the factory with default options (guard.enabled not set)
       const defaultOptions: TenantModuleOptions = {
         resolver: { type: 'header' },
-        database: { pool: createMockPool() as any },
+        database: { pool: createMockPool() as unknown as Pool },
       };
-      const mockReflector = {} as any;
-      const mockStore = {} as any;
-      const guard = (guardProvider as any).useFactory(defaultOptions, mockReflector, mockStore);
+      const mockReflector = {} as unknown as Reflector;
+      const mockStore = {} as unknown as TenantStore;
+      const guard = ((guardProvider as unknown as Record<string, unknown>).useFactory as (...args: unknown[]) => unknown)(defaultOptions, mockReflector, mockStore);
 
       // Should be a TenantGuard instance
       expect(guard).toBeInstanceOf(TenantGuard);
@@ -188,24 +189,24 @@ describe('TenantModule', () => {
       const result = TenantModule.forRootAsync({
         useFactory: () => ({
           resolver: { type: 'header' as const },
-          database: { pool: createMockPool() as any },
+          database: { pool: createMockPool() as unknown as Pool },
           guard: { enabled: true },
         }),
       });
 
       const guardProvider = (result.providers ?? []).find(
-        (p: any) => p.provide === APP_GUARD,
+        (p) => (p as unknown as Record<string, unknown>).provide === APP_GUARD,
       );
       expect(guardProvider).toBeDefined();
 
       const enabledOptions: TenantModuleOptions = {
         resolver: { type: 'header' },
-        database: { pool: createMockPool() as any },
+        database: { pool: createMockPool() as unknown as Pool },
         guard: { enabled: true },
       };
-      const mockReflector = {} as any;
-      const mockStore = {} as any;
-      const guard = (guardProvider as any).useFactory(enabledOptions, mockReflector, mockStore);
+      const mockReflector = {} as unknown as Reflector;
+      const mockStore = {} as unknown as TenantStore;
+      const guard = ((guardProvider as unknown as Record<string, unknown>).useFactory as (...args: unknown[]) => unknown)(enabledOptions, mockReflector, mockStore);
 
       expect(guard).toBeInstanceOf(TenantGuard);
     });
@@ -221,7 +222,7 @@ describe('TenantModule', () => {
     });
 
     it('should proceed immediately when no active connections', async () => {
-      const pool = createMockPool() as any;
+      const pool = createMockPool() as unknown as Pool;
       const options: TenantModuleOptions = {
         resolver: { type: 'header' },
         database: { pool },
@@ -237,7 +238,7 @@ describe('TenantModule', () => {
     });
 
     it('should log warning and wait when active connections exist', async () => {
-      const pool = createMockPool() as any;
+      const pool = createMockPool() as unknown as Pool;
       const options: TenantModuleOptions = {
         resolver: { type: 'header' },
         database: { pool, shutdownTimeoutMs: 1000 },
@@ -260,7 +261,7 @@ describe('TenantModule', () => {
     });
 
     it('should timeout and log error when connections do not drain', async () => {
-      const pool = createMockPool() as any;
+      const pool = createMockPool() as unknown as Pool;
       const options: TenantModuleOptions = {
         resolver: { type: 'header' },
         database: { pool, shutdownTimeoutMs: 50 },
@@ -280,7 +281,7 @@ describe('TenantModule', () => {
     });
 
     it('should use default timeout of 5000ms when not configured', async () => {
-      const pool = createMockPool() as any;
+      const pool = createMockPool() as unknown as Pool;
       const options: TenantModuleOptions = {
         resolver: { type: 'header' },
         database: { pool },

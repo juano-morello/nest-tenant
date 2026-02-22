@@ -30,12 +30,9 @@ describe('TenantContext', () => {
     };
 
     context = new TenantContext(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      store as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      pool as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      bypass as any,
+      store as unknown as TenantStore,
+      pool as unknown as TenantAwarePool,
+      bypass as unknown as BypassService,
     );
   });
 

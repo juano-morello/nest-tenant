@@ -1,17 +1,22 @@
 import { of, throwError, lastValueFrom } from 'rxjs';
 import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Pool } from 'pg';
 import { BypassRLSInterceptor } from '../../../src/interceptors/bypass-rls.interceptor';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { BYPASS_RLS_KEY } from '../../../src/constants';
 import { TENANT_BYPASS } from '../../../src/events/tenant.events';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
+import { TenantStore } from '../../../src/context/tenant-store';
+import {
+  createMockTenantStore,
+  createMockPool,
+  createMockEventEmitter,
+  createMockReflector,
+} from '../../test-utils/mock-factories';
 
 function createMockContext(handlerName = 'getAllData', className = 'AdminController'): ExecutionContext {
-  // eslint-disable-next-line @typescript-eslint/ban-types
-  const handler = { name: handlerName } as Function;
-  // eslint-disable-next-line @typescript-eslint/ban-types
-  const cls = { name: className } as Function;
+  const handler = { name: handlerName } as (...args: unknown[]) => unknown;
+  const cls = { name: className } as (...args: unknown[]) => unknown;
   return {
     getHandler: () => handler,
     getClass: () => cls,
@@ -21,8 +26,7 @@ function createMockContext(handlerName = 'getAllData', className = 'AdminControl
   } as unknown as ExecutionContext;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function createMockCallHandler(response: any = 'ok'): CallHandler {
+function createMockCallHandler(response: unknown = 'ok'): CallHandler {
   return {
     handle: () => of(response),
   };
@@ -35,30 +39,18 @@ function createErrorCallHandler(error: Error): CallHandler {
 }
 
 describe('BypassRLSInterceptor', () => {
-  let reflector: Partial<Reflector>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockStore: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockEventEmitter: any;
+  let reflector: ReturnType<typeof createMockReflector>;
+  let mockStore: ReturnType<typeof createMockTenantStore>;
+  let mockEventEmitter: ReturnType<typeof createMockEventEmitter>;
   let defaultOptions: TenantModuleOptions;
 
   beforeEach(() => {
-    reflector = {
-      get: jest.fn().mockReturnValue(false),
-    };
-    mockStore = {
-      setBypass: jest.fn(),
-      setBypassMetadata: jest.fn(),
-      getIdOrNull: jest.fn().mockReturnValue('tenant-abc'),
-      getRequestId: jest.fn().mockReturnValue('req-123'),
-    };
-    mockEventEmitter = {
-      emit: jest.fn(),
-    };
+    reflector = createMockReflector();
+    mockStore = createMockTenantStore();
+    mockEventEmitter = createMockEventEmitter();
     defaultOptions = {
       resolver: { type: 'header' },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      database: { pool: {} as any },
+      database: { pool: createMockPool() as unknown as Pool },
     };
   });
 
@@ -66,10 +58,10 @@ describe('BypassRLSInterceptor', () => {
     bypassOptions?: { auditEnabled?: boolean },
   ): BypassRLSInterceptor => {
     return new BypassRLSInterceptor(
-      reflector as Reflector,
+      reflector as unknown as Reflector,
       { ...defaultOptions, bypass: bypassOptions } as TenantModuleOptions,
-      mockStore,
-      mockEventEmitter,
+      mockStore as unknown as TenantStore,
+      mockEventEmitter as unknown as EventEmitter2,
     );
   };
 

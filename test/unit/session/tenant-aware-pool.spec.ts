@@ -1,59 +1,49 @@
+import { Pool } from 'pg';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { TenantAwarePool } from '../../../src/session/tenant-aware-pool';
 import { TenantNotFoundError } from '../../../src/errors/tenant-not-found.error';
 import { TENANT_SESSION_SET } from '../../../src/events/tenant.events';
 import { TenantModuleOptions } from '../../../src/interfaces/tenant-module-options.interface';
+import { TenantStore } from '../../../src/context/tenant-store';
+import { SessionManager } from '../../../src/session/session-manager';
 import { ConnectionTracker } from '../../../src/session/connection-tracker';
+import {
+  createMockPoolClient,
+  createMockPool,
+  createMockSessionManager,
+  createMockEventEmitter,
+} from '../../test-utils/mock-factories';
 
 describe('TenantAwarePool', () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockClient: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockPool: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockSessionManager: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockStore: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockEventEmitter: any;
+  let mockClient: ReturnType<typeof createMockPoolClient>;
+  let mockPool: ReturnType<typeof createMockPool>;
+  let mockSessionManager: ReturnType<typeof createMockSessionManager>;
+  let mockStore: jest.Mocked<Pick<TenantStore, 'getId' | 'setActiveConnection' | 'getActiveConnection'>>;
+  let mockEventEmitter: ReturnType<typeof createMockEventEmitter>;
   let connectionTracker: ConnectionTracker;
   let options: TenantModuleOptions;
   let tenantAwarePool: TenantAwarePool;
 
   beforeEach(() => {
-    mockClient = {
-      query: jest.fn().mockResolvedValue({}),
-      release: jest.fn(),
-      processID: 12345,
-    };
-    mockPool = {
-      connect: jest.fn().mockResolvedValue(mockClient),
-    };
-    mockSessionManager = {
-      setTenant: jest.fn().mockResolvedValue(undefined),
-      sessionVariable: 'app.current_tenant',
-    };
+    mockClient = createMockPoolClient();
+    mockPool = createMockPool(mockClient);
+    mockSessionManager = createMockSessionManager();
     mockStore = {
       getId: jest.fn().mockReturnValue('tenant-abc'),
       setActiveConnection: jest.fn(),
       getActiveConnection: jest.fn().mockReturnValue(undefined),
     };
-    mockEventEmitter = {
-      emit: jest.fn(),
-    };
+    mockEventEmitter = createMockEventEmitter();
     connectionTracker = new ConnectionTracker();
     options = {
       resolver: { type: 'header' },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      database: { pool: mockPool as any },
+      database: { pool: mockPool as unknown as Pool },
     };
     tenantAwarePool = new TenantAwarePool(
       options,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockSessionManager as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockStore as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockEventEmitter as any,
+      mockSessionManager as unknown as SessionManager,
+      mockStore as unknown as TenantStore,
+      mockEventEmitter as unknown as EventEmitter2,
       connectionTracker,
     );
   });
@@ -131,8 +121,7 @@ describe('TenantAwarePool', () => {
 
     expect(result).toBe('result');
     const commitCalls = mockClient.query.mock.calls.filter(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (call: any[]) => call[0] === 'COMMIT',
+      (call: unknown[]) => call[0] === 'COMMIT',
     );
     expect(commitCalls).toHaveLength(1);
     expect(mockClient.release).toHaveBeenCalledTimes(1);
@@ -147,8 +136,7 @@ describe('TenantAwarePool', () => {
 
     expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
     const commitCalls = mockClient.query.mock.calls.filter(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (call: any[]) => call[0] === 'COMMIT',
+      (call: unknown[]) => call[0] === 'COMMIT',
     );
     expect(commitCalls).toHaveLength(0);
     expect(mockClient.release).toHaveBeenCalledTimes(1);
@@ -161,8 +149,7 @@ describe('TenantAwarePool', () => {
     await connection.release(); // Second call should be no-op
 
     const commitCalls = mockClient.query.mock.calls.filter(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (call: any[]) => call[0] === 'COMMIT',
+      (call: unknown[]) => call[0] === 'COMMIT',
     );
     expect(commitCalls).toHaveLength(1);
     expect(mockClient.release).toHaveBeenCalledTimes(1);
@@ -192,8 +179,7 @@ describe('TenantAwarePool', () => {
     await connection.rollback(); // Second call should be no-op
 
     const rollbackCalls = mockClient.query.mock.calls.filter(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (call: any[]) => call[0] === 'ROLLBACK',
+      (call: unknown[]) => call[0] === 'ROLLBACK',
     );
     expect(rollbackCalls).toHaveLength(1);
     expect(mockClient.release).toHaveBeenCalledTimes(1);
@@ -250,8 +236,7 @@ describe('TenantAwarePool', () => {
       expect(result).toBe('tx-result');
       expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
       const commitCalls = mockClient.query.mock.calls.filter(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (call: any[]) => call[0] === 'COMMIT',
+        (call: unknown[]) => call[0] === 'COMMIT',
       );
       expect(commitCalls).toHaveLength(1);
       expect(mockClient.release).toHaveBeenCalledTimes(1);
@@ -275,12 +260,10 @@ describe('TenantAwarePool', () => {
       expect(mockClient.query).toHaveBeenCalledWith('RELEASE SAVEPOINT sp_1');
       // Should NOT have called BEGIN or COMMIT for the nested transaction
       const beginCalls = mockClient.query.mock.calls.filter(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (call: any[]) => call[0] === 'BEGIN',
+        (call: unknown[]) => call[0] === 'BEGIN',
       );
       const commitCalls = mockClient.query.mock.calls.filter(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (call: any[]) => call[0] === 'COMMIT',
+        (call: unknown[]) => call[0] === 'COMMIT',
       );
       expect(beginCalls).toHaveLength(0);
       expect(commitCalls).toHaveLength(0);
@@ -305,8 +288,7 @@ describe('TenantAwarePool', () => {
       );
       // Should NOT have called RELEASE SAVEPOINT
       const releaseCalls = mockClient.query.mock.calls.filter(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (call: any[]) =>
+        (call: unknown[]) =>
           typeof call[0] === 'string' && call[0].startsWith('RELEASE'),
       );
       expect(releaseCalls).toHaveLength(0);
@@ -341,8 +323,7 @@ describe('TenantAwarePool', () => {
 
       expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
       const commitCalls = mockClient.query.mock.calls.filter(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (call: any[]) => call[0] === 'COMMIT',
+        (call: unknown[]) => call[0] === 'COMMIT',
       );
       expect(commitCalls).toHaveLength(0);
     });
