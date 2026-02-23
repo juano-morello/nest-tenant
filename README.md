@@ -1,6 +1,6 @@
 # @juanomorello/nest-tenant
 
-> NestJS multi-tenant data isolation via PostgreSQL Row-Level Security (RLS).
+> NestJS multi-tenant data isolation via PostgreSQL Row-Level Security (RLS) and Schema-per-Tenant strategies.
 
 [![npm version](https://img.shields.io/npm/v/@juanomorello/nest-tenant.svg)](https://www.npmjs.com/package/@juanomorello/nest-tenant)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -17,6 +17,10 @@
 - **SAVEPOINT transactions** — nested `withTransaction()` calls use real PostgreSQL SAVEPOINTs
 - **Connection tracking** — graceful shutdown waits for active connections to drain
 - **Tenant ID validation** — configurable max length and custom validator function
+- **Multi-strategy isolation** — choose RLS (default), Schema-per-Tenant, or implement a custom `TenantIsolationStrategy`
+- **ORM adapters** — first-class TypeORM, Prisma, and Drizzle integration via sub-path imports
+- **PolicyBuilder DSL** — fluent API for generating PostgreSQL RLS policy SQL
+- **CLI scaffolding** — `nest-tenant init`, `migration:create`, and `policy:generate` commands
 
 ## Installation
 
@@ -37,6 +41,16 @@ If using the JWT resolver, also install:
 ```bash
 npm install jsonwebtoken
 ```
+
+### Optional Peer Dependencies
+
+If using an **ORM adapter**, install the corresponding package:
+
+| Adapter | Install |
+|---------|---------|
+| TypeORM | `npm install typeorm @nestjs/typeorm` |
+| Prisma | `npm install @prisma/client` |
+| Drizzle | `npm install drizzle-orm` |
 
 ## Quick Start
 
@@ -91,6 +105,10 @@ Every request with an `x-tenant-id` header will have RLS enforced — queries on
 | `guard.httpStatus` | `number` | `403` | HTTP status code for `TenantNotFoundError`. Must be 400–599. |
 | `bypass.auditEnabled` | `boolean` | `true` | Emit `tenant.bypass` event when `@BypassRLS()` is used. |
 | `context.propagateToLogs` | `boolean` | `false` | *(experimental)* Add `tenant_id` to structured log context. Not yet implemented. |
+| `strategy` | `'rls' \| 'schema' \| TenantIsolationStrategy` | `'rls'` | Tenant data isolation strategy. See [Isolation Strategies](#isolation-strategies). |
+| `schema.nameTemplate` | `string` | `'tenant_{{tenantId}}'` | Template for schema names. Use `{{tenantId}}` as placeholder. Only used when `strategy` is `'schema'`. |
+| `schema.autoCreate` | `boolean` | `false` | Automatically create the schema if it doesn't exist. Only used when `strategy` is `'schema'`. |
+| `schema.sharedSchema` | `string` | `'public'` | Shared schema appended to the search path. Only used when `strategy` is `'schema'`. |
 
 ### Async Configuration
 
@@ -193,6 +211,201 @@ TenantModule.forRoot({
 });
 ```
 
+## Isolation Strategies
+
+The library supports multiple tenant data isolation strategies. The default is RLS.
+
+### RLS (Default)
+
+Uses `SET LOCAL set_config()` to set a PostgreSQL session variable. RLS policies filter rows based on this variable. This is the default behavior — no `strategy` option needed.
+
+```typescript
+TenantModule.forRoot({
+  resolver: { type: 'header' },
+  database: { pool },
+});
+```
+
+### Schema-per-Tenant
+
+Uses `SET search_path` to isolate tenants by PostgreSQL schema. Each tenant's data lives in a dedicated schema.
+
+```typescript
+TenantModule.forRoot({
+  resolver: { type: 'header' },
+  database: { pool },
+  strategy: 'schema',
+  schema: {
+    nameTemplate: 'tenant_{{tenantId}}',
+    autoCreate: true,
+  },
+});
+```
+
+### Custom Strategy
+
+Implement the `TenantIsolationStrategy` interface for full control over how tenant isolation is applied to each connection.
+
+```typescript
+import { TenantIsolationStrategy } from '@juanomorello/nest-tenant';
+import { PoolClient } from 'pg';
+
+class MyCustomStrategy implements TenantIsolationStrategy {
+  readonly name = 'custom';
+
+  async applyIsolation(client: PoolClient, tenantId: string): Promise<void> {
+    await client.query(`SET search_path = 'tenant_${tenantId}', public`);
+    await client.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
+  }
+}
+
+TenantModule.forRoot({
+  resolver: { type: 'header' },
+  database: { pool },
+  strategy: new MyCustomStrategy(),
+});
+```
+
+> **Tip:** The library also exports a built-in `HybridStrategy` that composes multiple strategies in sequence. Pass an array of `TenantIsolationStrategy` instances to its constructor.
+
+## ORM Adapters
+
+Each ORM adapter is imported from a dedicated sub-path and provides a `withClient()` method via the `TenantOrmAdapter<TClient>` interface. The underlying connection has `SET LOCAL` (or the configured strategy) already applied.
+
+### TypeORM
+
+```typescript
+import { TenantTypeOrmModule } from '@juanomorello/nest-tenant/typeorm';
+
+@Module({
+  imports: [
+    TenantModule.forRoot({ /* ... */ }),
+    TenantTypeOrmModule.forRoot(),
+  ],
+})
+export class AppModule {}
+```
+
+Inject `TenantTypeOrmAdapter` in your services:
+
+```typescript
+@Injectable()
+class OrderService {
+  constructor(private readonly tenantTypeOrm: TenantTypeOrmAdapter) {}
+
+  async getOrders() {
+    return this.tenantTypeOrm.withClient(async (queryRunner) => {
+      return queryRunner.query('SELECT * FROM orders');
+    });
+  }
+}
+```
+
+### Prisma
+
+```typescript
+import { TenantPrismaModule } from '@juanomorello/nest-tenant/prisma';
+
+@Module({
+  imports: [
+    TenantModule.forRoot({ /* ... */ }),
+    TenantPrismaModule.forRoot({ client: new PrismaClient() }),
+  ],
+})
+export class AppModule {}
+```
+
+Inject `TenantPrismaAdapter` in your services:
+
+```typescript
+@Injectable()
+class OrderService {
+  constructor(private readonly tenantPrisma: TenantPrismaAdapter) {}
+
+  async getOrders() {
+    return this.tenantPrisma.withClient(async (prisma) => {
+      return prisma.order.findMany();
+    });
+  }
+}
+```
+
+### Drizzle
+
+```typescript
+import { TenantDrizzleModule } from '@juanomorello/nest-tenant/drizzle';
+
+@Module({
+  imports: [
+    TenantModule.forRoot({ /* ... */ }),
+    TenantDrizzleModule.forRoot({ schema: mySchema }),
+  ],
+})
+export class AppModule {}
+```
+
+Inject `TenantDrizzleAdapter` in your services:
+
+```typescript
+@Injectable()
+class OrderService {
+  constructor(private readonly tenantDrizzle: TenantDrizzleAdapter) {}
+
+  async getOrders() {
+    return this.tenantDrizzle.withClient(async (db) => {
+      return db.select().from(orders);
+    });
+  }
+}
+```
+
+## PolicyBuilder
+
+The `PolicyBuilder` provides a fluent API for generating PostgreSQL RLS policy SQL.
+
+```typescript
+import { PolicyBuilder } from '@juanomorello/nest-tenant/policy-builder';
+
+const sql = PolicyBuilder
+  .sessionVariable('app.current_tenant')
+  .table('orders')
+    .tenantColumn('tenant_id')
+    .forRole('app_user')
+    .build()
+  .table('products')
+    .tenantColumn('tenant_id')
+    .build()
+  .toSQL();
+```
+
+The `toSQL()` method returns an array of SQL statements (e.g., `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`, `CREATE POLICY ...`).
+
+Use `.toMigration(filePath)` to write the generated SQL directly to a migration file with a timestamped header.
+
+## CLI
+
+The `nest-tenant` CLI provides scaffolding and code generation commands.
+
+```bash
+# Interactive wizard for project setup
+npx nest-tenant init
+
+# Generate a timestamped SQL migration with RLS policy template
+npx nest-tenant migration:create <name>
+
+# Generate RLS policies from a YAML/JSON config file
+npx nest-tenant policy:generate --config <file>
+```
+
+## Sub-path Exports
+
+| Import Path | Description |
+|-------------|-------------|
+| `@juanomorello/nest-tenant` | Core module, context, guards, decorators, events, strategies |
+| `@juanomorello/nest-tenant/typeorm` | TypeORM adapter and module |
+| `@juanomorello/nest-tenant/prisma` | Prisma adapter and module |
+| `@juanomorello/nest-tenant/drizzle` | Drizzle adapter and module |
+| `@juanomorello/nest-tenant/policy-builder` | PolicyBuilder DSL |
 
 ## API Reference
 
@@ -302,6 +515,16 @@ npm run build
 ```bash
 npm run lint
 ```
+
+### Documentation Build
+
+```bash
+npm run docs:build
+```
+
+## Documentation
+
+Full documentation with guides, API reference, and architecture diagrams is available at the [documentation site](https://juanomorello.github.io/nest-tenant/).
 
 ## License
 
