@@ -1,5 +1,5 @@
 {
-  "name": "@juanomorello/nest-tenant",
+  "name": "@juano-morello/nest-tenant",
   "version": "0.1.0",
   "description": "NestJS multi-tenant data isolation via PostgreSQL Row-Level Security",
   "main": "dist/index.js",
